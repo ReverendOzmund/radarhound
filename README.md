@@ -449,6 +449,31 @@ App files are stamped with a fingerprint of their contents, so after `docker com
 normal reload picks up the new version (no stale cached scripts). The phone app updates itself the
 same way; the APK only needs reinstalling if `app/static/downloads/radarhound.apk` changes.
 
+If you cloned with git, `git pull` then `docker compose up -d --build` is all it takes. Without git, the
+steps below fetch the latest code over the top of your folder and keep your own `docker-compose.yml`.
+
+**Linux, ZimaOS and other NAS boxes** (over SSH; drop `sudo` if your Docker doesn't need it). Not sure
+which folder Radarhound runs from? This prints it:
+
+    sudo docker inspect $(sudo docker ps --format '{{.Names}}' | grep -i radarhound | head -1) --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}'
+
+Then, from that folder:
+
+    cd /path/to/radarhound
+    sudo cp docker-compose.yml /tmp/rh-compose.yml
+    curl -L https://github.com/ReverendOzmund/radarhound/archive/refs/heads/main.tar.gz | sudo tar xz --strip-components=1
+    sudo cp /tmp/rh-compose.yml docker-compose.yml
+    sudo docker compose up -d --build
+
+**Windows** (PowerShell, from your Radarhound folder):
+
+    Invoke-WebRequest https://github.com/ReverendOzmund/radarhound/archive/refs/heads/main.zip -OutFile $env:TEMP\rh.zip
+    Expand-Archive $env:TEMP\rh.zip -DestinationPath $env:TEMP\rh-new -Force
+    robocopy $env:TEMP\rh-new\radarhound-main . /E /XF docker-compose.yml
+    docker compose up -d --build
+
+Your saved data (home, radars, history, sightings) lives in the Docker volume and isn't touched.
+
 ### Coming from wxdeck
 Radarhound was called wxdeck. The old environment names (WXDECK_PASSWORD, WXDECK_WARNINGS) still work,
 browser settings move across by themselves, and the server still answers the old app's links. Docker
