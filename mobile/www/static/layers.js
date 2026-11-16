@@ -622,8 +622,8 @@ const REPORT_STYLE = { dustdevil: ["#d9a45a", "D"], funnel: ["#ff7a59", "F"], to
   lightning: ["#ffe14a", "L"], wallcloud: ["#c58bff", "C"], shelf: ["#9fb4bd", "S"], other: ["#d6e2e4", "?"] };
 S.reports = [];
 async function loadReports() {
-  const r = await fetch("/api/reports").then(r => r.json()).catch(() => null);
-  if (r) { S.reports = r.reports; draw(); if (typeof renderSightings === "function") renderSightings(); }
+  const r = await getJson("/api/reports");
+  if (r && Array.isArray(r.reports)) { S.reports = r.reports; draw(); if (typeof renderSightings === "function") renderSightings(); }
 }
 function drawReports() {
   if (!S.settings.reports || !S.reports.length || !S.radar) return;

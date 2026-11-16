@@ -1686,6 +1686,7 @@ async def list_reports():
     return {"reports": REPORTS}
 
 
+_report_lock = asyncio.Lock()
 SIGHTING_BODY_MAX = 6 * 1048576       # a shrunk photo is a few hundred kB; this is plenty
 
 
@@ -1720,9 +1721,6 @@ async def add_report(request: Request):
                 rep_.update(olat=round(obs["lat"], 4), olon=round(obs["lon"], 4))
         cid = body.get("cid")
         if isinstance(cid, str) and re.fullmatch(r"[\w.-]{6,64}", cid):
-            for old in REPORTS:              # the same sighting sent again (its first answer was lost): don't store it twice
-                if old.get("cid") == cid:
-                    return {"reports": REPORTS, "id": old.get("id")}
             rep_["cid"] = cid
         if body.get("src") in ("gps", "pin", "home", "map"):
             rep_["src"] = body["src"]
@@ -1746,22 +1744,30 @@ async def add_report(request: Request):
             raise HTTPException(400, "photo isn't valid base64")
         if len(photo_bytes) > 3 * 1048576 or photo_bytes[:3] != b"\xff\xd8\xff":
             raise HTTPException(400, "photo must be a JPEG under 3 MB")
-    n = int(time.time() * 1000)
-    taken = {r.get("id") for r in REPORTS}
-    while f"r{n}" in taken:                  # two sightings in the same millisecond still get their own id
-        n += 1
-    rep_["id"] = f"r{n}"
-    if photo_bytes:
-        def write():
-            SIGHTINGS.mkdir(parents=True, exist_ok=True)
-            write_atomic(SIGHTINGS / f"{rep_['id']}.jpg", photo_bytes)
-        await run_in_threadpool(write)
-        rep_["photo"] = True
-    REPORTS.append(rep_)
-    for old in REPORTS[:-500]:
-        _drop_sighting_files(old.get("id"))
-    REPORTS[:] = REPORTS[-500:]
-    save_settings()
+    # One at a time from the duplicate check to the append: the photo is written in a worker thread, and
+    # without the lock the same sighting arriving twice at once (the page's Save and its resend queue), or two
+    # in the same millisecond, would both pass the checks before either was stored.
+    async with _report_lock:
+        if rep_.get("cid"):
+            for old in REPORTS:              # the same sighting sent again (its first answer was lost): don't store it twice
+                if old.get("cid") == rep_["cid"]:
+                    return {"reports": REPORTS, "id": old.get("id")}
+        n = int(time.time() * 1000)
+        taken = {r.get("id") for r in REPORTS}
+        while f"r{n}" in taken:                  # two sightings in the same millisecond still get their own id
+            n += 1
+        rep_["id"] = f"r{n}"
+        if photo_bytes:
+            def write():
+                SIGHTINGS.mkdir(parents=True, exist_ok=True)
+                write_atomic(SIGHTINGS / f"{rep_['id']}.jpg", photo_bytes)
+            await run_in_threadpool(write)
+            rep_["photo"] = True
+        REPORTS.append(rep_)
+        for old in REPORTS[:-500]:
+            _drop_sighting_files(old.get("id"))
+        REPORTS[:] = REPORTS[-500:]
+        save_settings()
     pid = str(body.get("pid") or "")
     _keep_task(asyncio.create_task(_snapshot_sighting(rep_["id"], pid if re.fullmatch(r"IDR\w{2,5}", pid) else None)))
     return {"reports": REPORTS, "id": rep_["id"]}
@@ -2294,8 +2300,23 @@ async def follow_radar(body: dict):
     for rid in ids:
         follow(rid, hours)
     if body.get("wait", True):
-        for rid in new:
-            await poll_now(rid)
+        # also a radar that is followed but has nothing to show yet (the seamless map started it a moment ago)
+        need = [x for x in ids if x in new or (x not in RADARS and not any(
+            products.get(f"IDR{x}{s}", {}).get("available") for s in AUTO_PRODUCTS))]
+
+        async def fetch_loops():
+            listing = await radar_listing()
+            async with httpx.AsyncClient(headers=UA, timeout=20, follow_redirects=True) as client:
+                for rid in need:
+                    for suf in (PRODUCTS if rid in RADARS else AUTO_PRODUCTS):
+                        try:
+                            await poll_product(client, rid, suf, listing)
+                        except Exception as e:
+                            log.warning("poll %s%s failed: %s", rid, suf, e)
+        # its own task, shielded: the browser reloading or giving up mustn't cancel the fetch half way.
+        # The other ranges' basemaps come with the next poll cycle rather than holding up the click.
+        if need:
+            await asyncio.shield(_keep_task(asyncio.create_task(fetch_loops())))
     else:                        # seamless map: fetch in the background, the page checks back shortly
         async def bg():
             # loops first, several radars at once; basemaps follow in the normal poll cycle

@@ -47,8 +47,8 @@ function pressureTendency(hist) {
 }
 
 async function loadObs() {
-  const data = await fetch("/api/obs").then(r => r.json()).catch(() => null);
-  if (!data) { $("obs").textContent = "Observations unavailable. Check the server can reach BoM (FTP or website)."; return; }
+  const data = await getJson("/api/obs");
+  if (!Array.isArray(data)) { $("obs").textContent = "Observations unavailable. Check the server can reach BoM (FTP or website)."; return; }
   $("obs").innerHTML = data.map(st => {
     if (st.error || !st.latest) return `<div class="station"><div class="station-name">${esc(st.id)}</div><div class="station-age">${esc(st.error || "no data")}</div></div>`;
     const L = st.latest;

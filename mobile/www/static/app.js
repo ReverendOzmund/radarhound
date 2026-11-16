@@ -185,6 +185,9 @@ const S = {
   }, store.get("settings", {})),
 };
 const save = () => store.set("settings", S.settings);
+// JSON from the server, or null for anything that isn't a good answer (offline, logged out, a 4xx/5xx with
+// {"detail": ...}): callers must never mistake an error body for data
+const getJson = (url, init) => fetch(url, init).then(r => (r.ok ? r.json() : null)).catch(() => null);
 if ("sat" in S.settings) { // migrate v2 setting
   if (S.settings.sat !== "off") { S.settings.view = "both"; S.settings.satLayer = S.settings.sat; }
   delete S.settings.sat; save();
@@ -385,8 +388,8 @@ async function refreshFrames(keepEnd = true) {
   if (!p || S.mode !== "live") return;
   if (fcTimeline()) return refreshFcFrames();
   if (satTimeline()) return refreshSatFrames();
-  const r = await fetch(`/api/frames/${p.pid}?hours=${S.settings.window}`).then(r => r.json()).catch(() => null);
-  if (!r || S.mode !== "live" || satTimeline() || fcTimeline() || r.pid !== S.product.pid) return;
+  const r = await fetch(`/api/frames/${p.pid}?hours=${S.settings.window}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  if (!r || !Array.isArray(r.frames) || S.mode !== "live" || satTimeline() || fcTimeline() || !S.product || r.pid !== S.product.pid) return;
   const atEnd = S.idx >= S.frames.length - 1;
   const old = new Map(S.frames.map(f => [f.url, f]));
   S.frames = r.frames.map(f => old.get(f.url) || { ...f, time: new Date(f.t), data: null, loading: false });
@@ -2172,12 +2175,12 @@ function renderSpots() {
     + (S.fcPoint && SPOTS.some(x => x.id === S.fcPoint.id) ? `<option value="__del">Remove ${esc(S.fcPoint.name)}</option>` : "");
   $("spotSel").value = S.fcPoint?.id || "";
 }
-fetch("/api/spots").then(r => r.json()).then(r => { SPOTS = r.spots; renderSpots(); }).catch(() => {});
+getJson("/api/spots").then(r => { if (r && Array.isArray(r.spots)) { SPOTS = r.spots; renderSpots(); } });
 $("spotSel").onchange = async e => {
   const v = e.target.value;
   if (v === "__del" && S.fcPoint) {
-    const r = await fetch(`/api/spots/${encodeURIComponent(S.fcPoint.id)}`, { method: "DELETE" }).then(r => r.json()).catch(() => null);
-    if (r) SPOTS = r.spots;
+    const r = await getJson(`/api/spots/${encodeURIComponent(S.fcPoint.id)}`, { method: "DELETE" });
+    if (r && Array.isArray(r.spots)) SPOTS = r.spots;
     S.fcPoint = null;
   } else {
     const sp = SPOTS.find(x => x.id === v);
@@ -2190,8 +2193,8 @@ $("pinSpot").onclick = async () => {
   const [lat, lon] = kmToLatLon(...S.pin);
   const name = prompt("Name this spot", `${lat.toFixed(2)}, ${lon.toFixed(2)}`);
   if (name === null) return;
-  const r = await fetch("/api/spots", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, lat, lon }) }).then(r => r.json()).catch(() => null);
-  if (!r) return;
+  const r = await fetch("/api/spots", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, lat, lon }) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  if (!r || !Array.isArray(r.spots)) { toast("Couldn't save that spot."); return; }
   SPOTS = r.spots;
   const sp = SPOTS.find(x => x.name === name);
   S.fcPoint = sp ? { ...sp } : null;
@@ -2208,8 +2211,8 @@ function renderCases() {
   $("caseDel").hidden = true;
 }
 async function loadCases() {
-  const r = await fetch("/api/cases").then(r => r.json()).catch(() => null);
-  if (r) { CASES = r.cases; renderCases(); }
+  const r = await getJson("/api/cases");
+  if (r && Array.isArray(r.cases)) { CASES = r.cases; renderCases(); }
 }
 $("caseSave").onclick = async () => {
   if (S.mode !== "raw" || !S.raw.scans.length) return;
@@ -2217,8 +2220,9 @@ $("caseSave").onclick = async () => {
   const name = prompt("Name this case", `Storm ${fmtDate.format(scanDate(S.raw.date, scan))}`);
   if (name === null) return;
   const r = await fetch("/api/cases", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ radar: S.radar.id, date: S.raw.date, scan, name }) }).then(r => r.json()).catch(() => null);
-  if (r) { CASES = r.cases; renderCases(); rawStatus(`Saved "${name}"`); }
+    body: JSON.stringify({ radar: S.radar.id, date: S.raw.date, scan, name }) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  if (r && Array.isArray(r.cases)) { CASES = r.cases; renderCases(); rawStatus(`Saved "${name}"`); }
+  else rawStatus("Couldn't save that case", "err");
 };
 $("caseSel").onchange = async e => {
   const c = CASES.find(x => x.id === e.target.value);
@@ -2238,8 +2242,8 @@ $("caseSel").onchange = async e => {
 $("caseDel").onclick = async () => {
   const id = $("caseSel").value;
   if (!id) return;
-  const r = await fetch(`/api/cases/${encodeURIComponent(id)}`, { method: "DELETE" }).then(r => r.json()).catch(() => null);
-  if (r) { CASES = r.cases; renderCases(); }
+  const r = await getJson(`/api/cases/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (r && Array.isArray(r.cases)) { CASES = r.cases; renderCases(); }
 };
 
 // ---------------------------------------------------------------- loop export (WebM video)
@@ -2318,25 +2322,66 @@ function drawVectorRings() {
   ctx.moveTo(cx, cy - 300 * S.view.scale); ctx.lineTo(cx, cy + 300 * S.view.scale); ctx.stroke();
 }
 
+// Reload the page onto the settings just saved. The share-link hash in the address bar still describes
+// the view being left; left in place, readHash() (ux.js) would put the old radar, product and layout
+// straight back after the reload, so it is cleared first and the hash sync stops until the page is gone.
+function reloadClean() {
+  S.leaving = true;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch { /* file: pages */ }
+  location.reload();
+}
 // start following any BoM radar (live 128 km reflectivity + Doppler), then switch to it
+let openingRadar = null;
 async function openRadar(id, opts = {}) {
+  if (openingRadar) { if (S.radar) $("radarSel").value = S.radar.id; return; }   // still fetching the last one picked
+  openingRadar = id;
+  const site = S.cfg && [...S.cfg.radars, ...(S.cfg.all_radars || [])].find(r => r.id === id);
+  const name = site ? site.name : `radar ${id}`;
+  const btn = opts.button, label = btn && btn.textContent;
+  if (btn) { btn.disabled = true; btn.classList.add("busy"); btn.textContent = `Fetching ${name}…`; }
   $("frameStamp").innerHTML = "<span>Fetching that radar's live loop…</span>";
-  const r = await fetch("/api/follow", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ radar: id }) }).catch(() => null);
-  if (!r || !r.ok) { $("frameStamp").innerHTML = "<span>Couldn't reach that radar</span>"; return; }
-  S.settings.product = "3";
+  // the server answers once the first loop is in; that can take a while, so say so, and count the seconds
+  const t0 = Date.now(), known = S.cfg && S.cfg.radars.some(r => r.id === id);
+  const say = () => { if (window.toast) toast(`Fetching <b>${esc(name)}</b> radar${Date.now() - t0 > 2500 ? `, ${Math.round((Date.now() - t0) / 1000)} s` : ""}…`, 60e3); };
+  if (!known) say();
+  const tick = known ? null : setInterval(say, 1000);
+  const done = ok => {
+    clearInterval(tick); openingRadar = null;
+    if (btn) { btn.disabled = false; btn.classList.remove("busy"); btn.textContent = label; }
+    if (!ok) {
+      $("frameStamp").innerHTML = "<span>Couldn't reach that radar</span>";
+      if (window.toast) toast(`Couldn't fetch <b>${esc(name)}</b> radar. Check the connection and try again.`, 6000);
+      if (S.radar) { $("radarSel").value = S.radar.id; if (S.frames.length) showFrame(S.idx); }
+    } else if (!known && window.toast) toast(`<b>${esc(name)}</b> radar`, 1500);
+  };
+  const from = S.radar ? S.radar.id : null;
+  let r = null;
+  try { r = await fetch("/api/follow", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ radar: id }) }); } catch { /* offline */ }
+  if (!r || !r.ok) { done(false); return; }
+  if ((S.radar ? S.radar.id : null) !== from) {
+    // another radar was picked while this one was being fetched: stay there (this one is now in the list)
+    done(true);
+    loadConfig().catch(() => {});
+    return;
+  }
   if (opts.doppler) {
     // reflectivity beside Doppler with couplets and cells on: reload so every control shows the new setup
-    Object.assign(S.settings, { radar: id, layout: 2, couplets: true, cells: true, ...(opts.set || {}) });
+    Object.assign(S.settings, { radar: id, product: "3", view: "radar", layout: 2, couplets: true, cells: true, mode: null, ...(opts.set || {}) });
     S.settings.paneSrc[1].live = "I";
     save();
     if (opts.lat != null) try { sessionStorage.setItem("radarhound.zoomTo", JSON.stringify({ lat: opts.lat, lon: opts.lon, km: 45 })); } catch { /* private mode */ }
-    location.reload();
+    clearInterval(tick);
+    reloadClean();
     return;
   }
-  await loadConfig();
+  try { await loadConfig(); } catch { done(false); return; }
+  if (!S.cfg.radars.some(x => x.id === id)) { done(false); return; }     // the server didn't take it
+  done(true);
+  S.settings.product = "3";
   selectRadar(id);
   $("radarSel").value = id;
   if (opts.lat != null) setTimeout(() => {
+    if (!S.radar || S.radar.id !== id) return;
     const [x, y] = latLonToKm(opts.lat, opts.lon);
     S.view.cx = x; S.view.cy = y; S.view.scale = Math.min(canvas.width, canvas.height) / 2 / 45; draw();
   }, 400);
@@ -2494,7 +2539,7 @@ function setLiveUI(live) {
 
 async function selectProduct(suffix) {
   const p = S.radar.products.find(x => x.suffix === suffix && x.available) || S.radar.products.find(x => x.available);
-  if (!p) { S.product = null; renderTabs(); return; }
+  if (!p) { play(false); S.product = null; S.frames = []; S.idx = 0; renderTabs(); showFrame(0); return; }   // nothing to show yet: don't leave the last radar's loop up
   const wasRaw = S.mode === "raw";
   const kmChanged = wasRaw || !S.product || S.product.km !== p.km;
   play(false);
@@ -2512,6 +2557,7 @@ async function selectProduct(suffix) {
 }
 // a mode or "Open radar" that reloads the page leaves where to look in sessionStorage
 function applyPendingZoom() {
+  if (S.pendingRadar) return;            // meant for a radar that's still being fetched, not the one on screen
   let z = null;
   try { z = JSON.parse(sessionStorage.getItem("radarhound.zoomTo") || "null"); sessionStorage.removeItem("radarhound.zoomTo"); } catch { /* none */ }
   if (!z || !Number.isFinite(z.lat) || !Number.isFinite(z.lon)) return;
@@ -2573,7 +2619,9 @@ async function loadConfig() {
   if (!cfg.radars.some(r => r.id === rid) && (cfg.all_radars || []).some(r => r.id === rid)) {
     // a radar followed for a while (storms, or picked from the list) expired while on screen: follow it
     // again and keep showing it; it's back in the list on the next check
-    keepFollowing(rid);
+    // first load (a share link, or the radar that was on screen last time is no longer followed): show
+    // the default radar now and switch across once that radar's loop is in
+    if (first) S.pendingRadar = rid; else keepFollowing(rid);
     if (S.radar && S.radar.id === rid) { const o = document.createElement("option"); o.value = rid; o.textContent = S.radar.name; $("radarSel").prepend(o); $("radarSel").value = rid; return true; }
   }
   const radar = cfg.radars.find(r => r.id === rid) || cfg.radars[0];
@@ -2586,6 +2634,14 @@ async function loadConfig() {
     if (ready) { if (S.settings.product === "raw") selectRaw(); else selectProduct(S.settings.product); }
     else renderTabs();
   } else renderTabs();
+  if (first && S.pendingRadar) {
+    const want = S.pendingRadar;
+    openRadar(want).finally(() => {
+      S.pendingRadar = null;
+      if (S.radar && S.radar.id === want) applyPendingZoom();
+      else try { sessionStorage.removeItem("radarhound.zoomTo"); } catch { /* none */ }
+    });
+  }
   return ready;
 }
 

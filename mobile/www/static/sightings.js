@@ -304,7 +304,7 @@ function renderSightings() {
     el.querySelector('[data-act="del"]').onclick = async () => {
       if (!confirm("Delete this sighting, with its photo and saved radar frame?")) return;
       const d = await fetch(`/api/reports/${encodeURIComponent(id)}`, { method: "DELETE" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
-      if (d) { S.reports = d.reports; renderSightings(); draw(); } else toast("Couldn't delete it right now.");
+      if (d && Array.isArray(d.reports)) { S.reports = d.reports; renderSightings(); draw(); } else toast("Couldn't delete it right now.");
     };
     el.querySelector('[data-act="show"]').onclick = () => {
       if (!S.radar || !r) { toast("The map isn't ready yet."); return; }

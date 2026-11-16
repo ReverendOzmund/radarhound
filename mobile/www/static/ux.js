@@ -95,7 +95,7 @@ function bindUxSettings() {
       store.set("settings", j.settings);
       if (j.customModes) store.set("customModes", j.customModes);
       if (j.palettes) store.set("palettes", j.palettes);
-      location.reload();
+      reloadClean();
     } catch (err) { toast(`Couldn't import: ${esc(err.message)}`); }
   };
   $("nowWhere").onclick = () => { S.nowMe = !S.nowMe; if (S.nowMe) watchMe(true); loadNow(); };
@@ -437,9 +437,20 @@ function shareHash() {
   return "#" + q.toString();
 }
 setInterval(() => {
+  if (S.leaving) return;                  // reloading onto new settings: the old view mustn't be written back
   const h = shareHash();
   if (h && h !== location.hash) history.replaceState(null, "", h);
 }, 1500);
+// a share link pasted into a tab that already has Radarhound open only changes the hash: load it properly
+// (replaceState above never fires this event, only a real navigation does)
+window.addEventListener("hashchange", e => {
+  if (S.leaving) return;
+  const i = e.newURL.indexOf("#"), h = i < 0 ? "" : e.newURL.slice(i);
+  if (!new URLSearchParams(h.slice(1)).has("r") || h === shareHash()) return;
+  S.leaving = true;
+  history.replaceState(null, "", h);
+  location.reload();
+});
 async function copyShareLink() {
   const url = location.origin + location.pathname + shareHash();
   try { await navigator.clipboard.writeText(url); toast("Link copied: it opens this radar, product and view."); }
