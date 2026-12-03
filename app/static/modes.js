@@ -2,12 +2,16 @@
 "use strict";
 
 // ---------------------------------------------------------------- preset modes
-const BASE_MODE = { view: "radar", layout: 1, envOverlay: "none", contour: "none", cells: false, couplets: true, rotDet: true, ltgDensity: false, lightning: true };
+const BASE_MODE = { view: "radar", layout: 1, envOverlay: "none", contour: "none", cells: false, couplets: true, rotDet: true, ltgDensity: false, lightning: true, heat: false };
 const MODES = [
   { id: "storm", name: "Storm watch", tag: "Live", desc: "128 km reflectivity beside Doppler wind, storm cells with arrival times, lightning, live couplets and the supercell composite contoured on top.",
     set: { radar: "home", product: "3", view: "radar", layout: 2, paneSrc: { 1: { live: "I" } }, cells: true, couplets: true, envOverlay: "scp", stations: true } },
   { id: "national", name: "National overview", tag: "Live", desc: "Every BoM radar stitched together, lightning, all-states warnings and storm cells across Australia.",
     set: { radar: "AUS", product: "N", view: "radar", layout: 1, cells: true, lightning: true } },
+  { id: "heat", name: "Heat", tag: "Live", desc: "Every BoM station's temperature as one map across Australia, with who's hottest, roughly how many people are in each heat band, and why (winds from inland, the air mass overhead, cloud, humidity, sea breezes, changes coming).",
+    set: { radar: "AUS", product: "N", view: "radar", layout: 1, heat: true, heatVar: "t", lightning: false, cells: false } },
+  { id: "cyclones", name: "Cyclone watch", tag: "Live", desc: "Tropical cyclones on infrared satellite: where each one is, its track so far, the forecast track and its 60, 90 and 120 km/h wind zones, with how close it will come to home.",
+    set: { radar: "AUS", product: "N", view: "both", satLayer: "ir13e", layout: 1, cyclones: true, lightning: true } },
   { id: "rotation", name: "Rotation hunt", tag: "Archive", desc: "Reflectivity, storm-relative velocity, correlation coefficient and ZDR in four panes, with mesocyclone / TVS markers and rotation contours.",
     set: { radar: "home", product: "raw", view: "radar", layout: 4, moment: "DBZH", elev: 0.5, paneSrc: { 1: { raw: "SRV" }, 2: { raw: "RHOHV" }, 3: { raw: "ZDR" } }, rotDet: true, contour: "ROT" } },
   { id: "tornadolive", name: "Tornado watch", tag: "Live", desc: "Jumps to the radar nearest the highest-rated storm: reflectivity beside live Doppler, couplet finder, storm cells, STP contours, and supercell / tornado ratings.",
@@ -85,7 +89,7 @@ function saveCustomMode() {
   const name = prompt("Name this mode", "My mode");
   if (!name) return;
   const keys = ["view", "layout", "product", "moment", "elev", "fcLayer", "fcLevel", "fcModel", "fcIso", "fcParticles", "envOverlay", "contour",
-    "cells", "couplets", "rotDet", "lightning", "ltgDensity", "satLayer", "stations", "fires", "roads", "mosaic", "townLabels"];
+    "cells", "couplets", "rotDet", "lightning", "ltgDensity", "satLayer", "stations", "fires", "roads", "mosaic", "townLabels", "heat", "heatVar", "cyclones"];
   const set = { radar: S.settings.radar, paneSrc: JSON.parse(JSON.stringify(S.settings.paneSrc.slice(1).reduce((a, s, i) => ({ ...a, [i + 1]: s }), {}))) };
   for (const k of keys) set[k] = S.settings[k];
   const custom = store.get("customModes", []);

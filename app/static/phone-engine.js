@@ -533,6 +533,8 @@ const WXP_ENGINE = (() => {
       out.push({ id: w.id, source: "radarhound", type: w.type, severity: 1, title: w.title, areas: [], inside, near: isNear, distance_km: Math.round(d), issued: w.valid_from, expires: w.valid_to,
         text: w.text, hazards: [], speech: `${w.title} ${inside ? "for your area" : "near your area"}, until ${new Date(w.valid_to).toLocaleTimeString([], { hour: "numeric" }).toLowerCase()}. ${speakable(w.text)}` });
     }
+    // tropical cyclones close by, or forecast to come close
+    try { for (const s of (await P.cyclones()).storms) { const a = P.tcAlert(s, lat, lon, near); if (a) out.push(a); } } catch { /* no cyclone data */ }
     // gusts at stations
     try {
       for (const s of await P.stateObs(P.STATE_OF(lat, lon))) {

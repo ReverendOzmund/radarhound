@@ -44,6 +44,11 @@ and `WARNINGS_FEED` (your state) in `docker-compose.yml`; see [Configure](#confi
   your photo, the radar frame and the forecast model's numbers for that spot and hour, plus a dust devil
   potential layer and a range caveat on storm cells far from the radar
 - **Lightning:** Blitzortung's community network, with thunder rings and nearby-strike alerts
+- **Heat:** a heat map from every BoM station across Australia (now, feels-like, today's high, overnight
+  low, change since yesterday, dew point), with who's hottest, roughly how many people are in each heat
+  band, and why, place by place
+- **Tropical cyclones:** every active cyclone worldwide (GDACS): track so far, forecast track, wind zones,
+  distance and closest approach to home, BoM's cyclone warnings, and an alert when one heads your way
 - **Forecasts:** 30+ Windy-style map layers (wind particles, CAPE, SCP/STP, helicity, upper air, sea,
   air quality), model comparison, skew-T soundings, a rain-in-the-next-hour nowcast and BoM-style rain ranges
 - **Alerts:** tone and spoken alerts (NWS style) on the page and the phone for warnings, lightning,
@@ -179,6 +184,9 @@ Edit the `environment:` block in docker-compose.yml, then run `docker compose up
 | RADARHOUND_PASSWORD | Ask for a password before anything loads (set it before opening Radarhound to the internet). The phone app takes it on its start screen |
 | WINDY_WEBCAMS_KEY | Free Windy Webcams API key: turns on the Webcams layer |
 | LIGHTNING_ALERT_KM | Distance for the "lightning nearby" alert (default 15) |
+| HEAT_HISTORY | on/off: keep each station's temperature for 30 hours so the heat map can show the change since yesterday (default on) |
+| CYCLONES | on/off: fetch tropical cyclones from GDACS (default on) |
+| CYCLONE_ALERT_KM | A cyclone this close to home, or forecast within half this, alerts (default 600) |
 
 ## Easy mode, explanations and shortcuts
 
@@ -216,8 +224,10 @@ Edit the `environment:` block in docker-compose.yml, then run `docker compose up
 ## Extra alerts
 
 Besides warnings: **Lightning nearby** (within 15 km in 10 minutes), **Storm approaching** (a tracked
-storm whose path passes within 8 km in the next hour, with its arrival time) and **Rain soon** (radar
-nowcast, off unless you turn it on). Each has its own switch on the web page (Alerts tab) and the app's
+storm whose path passes within 8 km in the next hour, with its arrival time), **Rain soon** (radar
+nowcast, off unless you turn it on) and **Cyclones nearby** (a tropical cyclone within 600 km, or
+forecast to come within 300 km; a second, louder alert if its forecast track comes within 100 km or its
+90 km/h wind zone covers you). Each has its own switch on the web page (Alerts tab) and the app's
 start screen. Alerts can follow **where you are** instead of home: in the app, pick "where the phone is"
 and allow location "all the time"; in a browser it needs https.
 
@@ -421,8 +431,50 @@ up with radar and towns even thousands of kilometres from the centre.
 "Modes" on the toolbar sets everything for one job in a click: Storm watch, National overview,
 Rotation hunt, Tornado and debris, Hail, Supercell environment, Wind shear, Instability (CAPE),
 Jet stream, Synoptic chart, Satellite and lightning, Fire weather, Smoke and air, Heavy rain and
-flooding, Surf and sea. "Save current setup" stores your own. In Forecast view, each extra pane can
+flooding, Surf and sea, Heat, Cyclone watch. "Save current setup" stores your own. In Forecast view, each extra pane can
 show another model or another layer (e.g. SCP | STP | shear | helicity).
+
+## Heat map
+
+Map tab, **Heat map** (or the **Heat** mode, which also switches to Australia (all radars)). Every BoM
+weather station's latest reading is blended into one map, over land only, faded where stations are far
+apart. ▲ marks the hottest station and ▼ the coldest. **Heat shows** picks what's coloured: temperature
+now, feels like, today's high so far, overnight low, change since yesterday, or dew point (mugginess).
+The change since yesterday needs a day of readings: the server notes every station's temperature every
+20 minutes (HEAT_HISTORY), so it fills in after Radarhound has been running for 24 hours.
+
+The **Heat across Australia** panel answers:
+- **What:** the hottest and coldest places, how many stations are at 40°+ and 35–40°, and home.
+- **Who:** roughly how many people are in each heat band (45°+, 40–45, 35–40, 30–35), from GeoNames town
+  populations and the temperature estimated at each town. Rough, and labelled so.
+- **Why:** for the capitals, big regional towns, home and the hottest spots: whether the wind is
+  carrying hotter (or cooler) air in, judged from the stations upwind, or blowing in off the sea, and
+  whether a sea breeze has arrived; how hot the air mass is 1.5 km up (850 hPa); cloud; humidity and
+  feels-like; the change since yesterday; and whether a cooler change or more heat is coming tomorrow.
+  A summary on top says where the hottest air aloft is, who's getting a change and who's humid.
+- **Heat warnings:** BoM's heatwave warnings and Radarhound's extreme heat watches.
+
+Model numbers come from Open-Meteo: about 40 places, refreshed hourly while someone has the heat map
+open (40 of the free 10,000 calls a day per refresh).
+
+## Tropical cyclones
+
+On by default (Map tab, **Tropical cyclones**), or the **Cyclone watch** mode (infrared satellite on the
+all-Australia map). For every cyclone active anywhere, or in the last two days, Radarhound draws:
+- the track so far, coloured by category (Australian scale: yellow 1, orange 2 and 3, red 4, magenta 5),
+- the forecast track (dashed),
+- the 60, 90 and 120 km/h wind zones (yellow, orange and red shading),
+- a cyclone symbol with its name, category and wind.
+
+The **Tropical cyclones** panel lists BoM's cyclone warnings first, then each storm in the Australian
+region (nearest first), and the rest of the world under "Elsewhere": category, winds, pressure,
+movement, how far it is from home, how close the forecast track brings it and when, and whether its wind
+zones reach home. A 🌀 chip appears above the map while one is active near Australia.
+
+Data comes from GDACS (the UN / EU Global Disaster Alert and Coordination System), which republishes JTWC,
+BoM and the other warning centres' advisories as open data, checked every 20 minutes. JTWC and NHC give
+1-minute winds; Radarhound scales them to 10-minute means for the Australian category, so categories are
+approximate. Always follow BoM's warnings.
 
 ## Radarhound warnings (automated, unofficial)
 After every radar poll Radarhound runs its own warning engine, in the spirit of the US National Weather

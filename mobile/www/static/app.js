@@ -182,6 +182,7 @@ const S = {
     layout: 1, paneSrc: [null, { live: "I", raw: "VRADDH" }, { live: "A", raw: "ZDR" }, { live: "2", raw: "RHOHV" }],
     motion: { dir: 60, spd: 40 }, cells: false, cellThr: 6, ltgAlertKm: 0,
     fcLayer: "wind", fcModel: "best", fcLevel: 500, fcIso: "none", ltgDensity: false, fcParticles: true, fcIsobars: false, stations: false, roads: false, fires: false, reports: true, contour: "none", rotDet: true, couplets: true, envOverlay: "none", wxw: true, watches: true, mode: null, gpu: true, seamless: true, alerts: "near", alertVoice: true, alertBom: true, alertNear: 50, townLabels: "bom", mosaic: false,
+    heat: false, heatVar: "t", heatOpacity: 70, heatLabels: true, cyclones: true, alertTc: true,
   }, store.get("settings", {})),
 };
 const save = () => store.set("settings", S.settings);
@@ -1265,6 +1266,7 @@ function drawPane(p) {
   }
 
   if (view === "fc") drawForecast(p);
+  if (typeof drawHeat === "function") drawHeat(p);
   ctx.globalAlpha = S.settings.opacity / 100;
   if (view === "sat" || view === "fc") { /* radar hidden */ }
   else if (S.mode === "live") {
@@ -1310,6 +1312,8 @@ function drawPane(p) {
   drawStations();
   drawFires();
   drawReports();
+  if (typeof drawHeatLabels === "function") drawHeatLabels();
+  if (typeof drawCyclones === "function") drawCyclones();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawWxWarnings();
   if (cellsOn()) drawCells();
@@ -1434,6 +1438,8 @@ function onTimeChanged() {
   ensureTowns();
   ensureRoads();
   ensureFires();
+  if (typeof ensureHeat === "function") ensureHeat();
+  if (typeof ensureCyclones === "function") ensureCyclones();
   ensureRotation();
   ensureSat();
   ensureLightning();
@@ -1573,6 +1579,9 @@ function updateReadout() {
     : fire ? `<small>Fire hotspot:</small> ${fire.sat}, ${fmtDate.format(fire.time)} ${fmtTime.format(fire.time)}, ${fire.frp.toFixed(0)} MW`
     : stn ? `<small>${esc(stn.name)}:</small> ${stn.t ?? "–"}° dew ${stn.td ?? "–"}°, wind ${stn.spd ?? "–"} km/h${stn.gust ? ` gust ${stn.gust}` : ""}${stn.msl ? `, ${stn.msl} hPa` : ""}`
     : S.settings.view === "both" ? satReadout(x, y) : "";
+  // heat map value and cyclone details under the cursor, on top of whatever else is said
+  const extra = (typeof tcReadout === "function" ? tcReadout(x, y) : "") + (typeof heatReadout === "function" ? heatReadout(x, y) : "");
+  if (extra) $("roSat").innerHTML = extra + $("roSat").innerHTML;
   const lb = liveBeamKm(x, y);
   const showBeam = (S.mode === "raw" && S.settings.view !== "sat" && v0.beam != null) || lb != null;
   $("roBeamLbl").hidden = $("roBeam").hidden = !showBeam;
@@ -1668,7 +1677,7 @@ function pinchMove() {
   const [a, b] = [...touches.values()], p = pinch.p;
   const r = p.canvas.getBoundingClientRect(), d = dpr();
   usePane(p);
-  const v = S.view, maxHalf = isNational() ? 3000 : S.settings.view === "radar" ? 700 : 2800;
+  const v = S.view, maxHalf = isNational() ? (typeof tcWide === "function" && tcWide() ? 5500 : 3000) : S.settings.view === "radar" ? 700 : 2800;
   const minScale = Math.min(canvas.width, canvas.height) / (2 * maxHalf);
   v.scale = Math.min(60 * d, Math.max(minScale, pinch.scale * Math.hypot(a.x - b.x, a.y - b.y) / pinch.dist));
   const mx = ((a.x + b.x) / 2 - r.left) * d, my = ((a.y + b.y) / 2 - r.top) * d;
@@ -1744,7 +1753,7 @@ for (const p of PANES) {
 function zoomAt(sx, sy, factor) {
   const [kx, ky] = screenToKm(sx, sy);
   const v = S.view;
-  const maxHalf = isNational() ? 3000 : S.settings.view === "sat" || S.settings.view === "both" ? 2800 : S.settings.view === "fc" ? 1600 : 700;
+  const maxHalf = isNational() ? (typeof tcWide === "function" && tcWide() ? 5500 : 3000) : S.settings.view === "sat" || S.settings.view === "both" ? 2800 : S.settings.view === "fc" ? 1600 : 700;
   const minScale = Math.min(canvas.width, canvas.height) / (2 * maxHalf);
   v.scale = Math.min(60 * dpr(), Math.max(minScale, v.scale * factor));
   v.cx = kx - (sx - canvas.width / 2) / v.scale;

@@ -256,6 +256,9 @@ async def station_obs(client: httpx.AsyncClient, bom: str, product: str, get=Non
             "t": _num(vals.get("air_temperature")), "td": _num(vals.get("dew_point")),
             "dir": _num(vals.get("wind_dir_deg")), "spd": _num(vals.get("wind_spd_kmh")),
             "gust": _num(vals.get("gust_kmh")), "msl": _num(vals.get("msl_pres")), "rain": _num(vals.get("rainfall")),
+            # for the heat map: feels-like, humidity and today's extremes (max since 9 am, min since 6 pm)
+            "app": _num(vals.get("apparent_temp")), "rh": _num(vals.get("rel-humidity")),
+            "tmax": _num(vals.get("maximum_air_temperature")), "tmin": _num(vals.get("minimum_air_temperature")),
         })
     return out
 

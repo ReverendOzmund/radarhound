@@ -642,3 +642,51 @@ body.kiosk .toolbar { display: none !important; }
 /* range caveat: how high the radar beam is */
 .beam-note { color: #ff9a7a; font-family: var(--num); font-size: 12px; font-style: normal; white-space: nowrap; }
 .beam-warn { margin: 8px 0 0; padding: 6px 9px; border-left: 3px solid #ff9a7a; background: rgba(255, 154, 122, .09); border-radius: 0 6px 6px 0; font-size: 13px; color: #f0c8bc; }
+
+/* ---------------------------------------------------------------- heat map panel */
+.heat-panel h2 .spot-sel { max-width: 170px; }
+.heat-panel h3, #tcPanel h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: .01em; }
+.heat-head { margin: 8px 0 4px; font-size: 14px; }
+.heat-head b { color: var(--text); font-family: var(--num); font-size: 15px; }
+.heat-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.chip-s { font-family: var(--num); font-size: 13px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); }
+.chip-s.hot { color: #ffd2cc; background: rgba(176, 21, 63, .35); border-color: rgba(224, 38, 31, .6); }
+.chip-s.warm { color: #ffe1bf; background: rgba(240, 123, 23, .22); border-color: rgba(240, 123, 23, .5); }
+.heat-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 2px; background: none; border: 0; border-top: 1px solid var(--line);
+  color: var(--text); text-align: left; cursor: pointer; font: inherit; font-size: 14px; }
+.heat-row:hover { color: var(--amber); }
+.heat-row .swatch, .heat-band .swatch, .heat-ro .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; display: inline-block; }
+.heat-row .heat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heat-row b { font-family: var(--num); font-variant-numeric: tabular-nums; }
+.heat-row small { color: var(--dim); font-family: var(--num); min-width: 70px; text-align: right; }
+.heat-home { margin: 10px 0 0; padding: 6px 8px; background: var(--panel-2); border-radius: 6px; font-size: 13px; }
+.heat-band { display: grid; grid-template-columns: 12px auto 1fr; gap: 2px 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.heat-band span:nth-child(3) { text-align: right; font-family: var(--num); }
+.heat-band small { grid-column: 2 / 4; color: var(--dim); font-size: 12px; }
+.heat-story { margin: 4px 0 8px 18px; padding: 0; font-size: 13px; }
+.heat-story li { margin: 3px 0; }
+.heat-why { border-top: 1px solid var(--line); padding: 4px 0; }
+.heat-why summary { cursor: pointer; font-size: 14px; }
+.heat-why summary small { color: var(--dim); font-family: var(--num); margin-left: 4px; }
+.heat-why ul { margin: 4px 0 4px 18px; padding: 0; font-size: 13px; }
+.heat-why li { margin: 2px 0; }
+.heat-why li.hot::marker { color: #ff8a6a; }
+.heat-why li.cool::marker { color: #7fc4ff; }
+.heat-more { margin-top: 6px; }
+.heat-more > summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+.heat-legend { margin-top: 4px; }
+.heat-ro { margin-bottom: 3px; }
+.small { font-size: 12px; }
+
+/* ---------------------------------------------------------------- tropical cyclones panel */
+.tc-card { border-top: 1px solid var(--line); padding: 8px 0; }
+.tc-card.ended { opacity: .65; }
+.tc-head { display: flex; align-items: center; gap: 8px; }
+.tc-head b { font-size: 16px; }
+.tc-head span:last-child { color: var(--dim); font-size: 13px; }
+.tc-badge { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; color: #0f1a20; font-family: var(--num); font-weight: 700; flex: none; }
+.tc-meta { color: var(--dim); font-size: 13px; margin-top: 2px; }
+.tc-where { font-size: 13px; margin-top: 4px; }
+.tc-zone { color: #ffb4a8; }
+.tc-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tc-actions .tbtn { text-decoration: none; font-size: 12px; }

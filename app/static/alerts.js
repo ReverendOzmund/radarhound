@@ -102,7 +102,7 @@ function alertBanner(a, more = 0) {
     if (typeof a.lat === "number" && typeof a.lon === "number" && S.view) {
       const [x, y] = latLonToKm(a.lat, a.lon); S.view.cx = x; S.view.cy = y; draw();
     }
-    const panel = $(a.source === "BoM" ? "warnPanel" : "wxwPanel");
+    const panel = $(a.source === "BoM" ? "warnPanel" : a.type === "TC" ? "tcPanel" : "wxwPanel");
     if (panel) { panel.hidden = false; panel.scrollIntoView({ behavior: "smooth", block: "start" }); }
   };
 }
@@ -161,7 +161,7 @@ async function checkAlerts() {
   if (!r) return;
   const st = S.settings;
   // lightning nearby, storm approaching and rain soon each have their own switch (rain is off unless asked for)
-  const wanted = a => !(a.type === "LTG" && st.alertLtg === false) && !(a.type === "ARR" && st.alertArr === false) && !(a.type === "RAIN" && !st.alertRain);
+  const wanted = a => !(a.type === "LTG" && st.alertLtg === false) && !(a.type === "ARR" && st.alertArr === false) && !(a.type === "RAIN" && !st.alertRain) && !(a.type === "TC" && st.alertTc === false);
   ALERT.lastList = r.alerts.filter(wanted);
   const seen = alertSeen();
   let fresh = ALERT.lastList.filter(a => !seen[a.id] && (st.alertBom !== false || a.source !== "BoM")
@@ -181,7 +181,7 @@ function setupAlerts() {
   const st = S.settings;
   if (IN_APP) {
     // in the phone app, alerts come from its background service, set up on the app's start screen
-    ["alertMode", "alertNear", "alertFar", "alertVoice", "alertBom", "alertLtg", "alertArr", "alertRain", "alertWhere"].forEach(id => { const l = $(id).closest("label"); if (l) l.hidden = true; });
+    ["alertMode", "alertNear", "alertFar", "alertVoice", "alertBom", "alertLtg", "alertArr", "alertRain", "alertTc", "alertWhere"].forEach(id => { const l = $(id).closest("label"); if (l) l.hidden = true; });
     if (!$("alertAppNote")) $("alertTest").insertAdjacentHTML("beforebegin", `<p class="menu-note" id="alertAppNote">Phone alerts are set on the app's start screen: tap ⇄ at the top.</p>`);
   }
   $("alertMode").value = st.alerts || "near";
@@ -191,6 +191,8 @@ function setupAlerts() {
   $("alertFar").onchange = e => { st.alertFar = e.target.checked; save(); };
   $("alertVoice").checked = st.alertVoice !== false;
   $("alertBom").checked = st.alertBom !== false;
+  $("alertTc").checked = st.alertTc !== false;
+  $("alertTc").onchange = e => { st.alertTc = e.target.checked; save(); };
   $("alertMode").onchange = e => { st.alerts = e.target.value; save(); };
   $("alertVoice").onchange = e => { st.alertVoice = e.target.checked; save(); };
   $("alertBom").onchange = e => { st.alertBom = e.target.checked; save(); };

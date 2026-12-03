@@ -15,7 +15,7 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="theme-color" content="#0f1a20">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/style.css?v=22">
+<link rel="stylesheet" href="/static/style.css?v=23">
 </head>
 <body>
 <header class="top">
@@ -50,6 +50,7 @@
         <button id="helpChip" class="chip" title="Keyboard shortcuts (?)">?</button>
         <button id="warnChip" class="chip warn" hidden title="Current BoM warnings"></button>
         <button id="wxwChip" class="chip wxw" hidden title="Radarhound automated warnings and watches"></button>
+        <button id="tcChip" class="chip warn" hidden title="Tropical cyclones"></button>
       </div>
     </div>
     <div class="scope-frame" id="scopeFrame">
@@ -167,6 +168,11 @@
         <label class="check" data-tip="Airport reports (METAR): cloud base, visibility, present weather. Colour = flight category: green VFR, blue MVFR, red IFR, magenta LIFR"><input type="checkbox" id="lyrMetar"> Airport obs (METAR)</label>
         <label class="check" id="lyrCamsWrap" hidden data-tip="Public webcams (Windy). Tap one to see its latest picture"><input type="checkbox" id="lyrCams"> Webcams</label>
         <label class="check" data-tip="NASA FIRMS satellite hotspots from the last 24 hours"><input type="checkbox" id="lyrFires"> Fires (24 h)</label>
+        <label class="check" data-tip="Temperatures from every BoM station blended into one map, with what's hottest, who's in the heat and why (panel on the right). Best on Australia (all radars)"><input type="checkbox" id="lyrHeat"> Heat map</label>
+        <label data-tip="What the heat map colours: temperature now, feels-like, today's high, overnight low, change since yesterday or dew point">Heat shows <select id="heatVarMap"></select></label>
+        <label>Heat opacity <input type="range" id="heatOpacity" min="20" max="100" value="70"></label>
+        <label class="check" data-tip="Each station's number on the heat map (the hottest and coldest are always marked)"><input type="checkbox" id="heatLabels" checked> Heat numbers</label>
+        <label class="check" data-tip="Tropical cyclones anywhere in the world: track so far, forecast track and 60/90/120 km/h wind zones (GDACS)"><input type="checkbox" id="lyrCyclones" checked> Tropical cyclones</label>
         <label class="check" data-tip="What you've logged with Log sighting: dust devils, funnels, hail, wind damage. Shown for 24 hours after each one"><input type="checkbox" id="lyrReports" checked> Sightings</label>
         <button class="tbtn" id="sightLogBtn" type="button" title="Every sighting you've logged, with the forecast environment and radar at the time">Sightings log</button>
       </div>
@@ -218,6 +224,7 @@
         <label class="check" data-tip="Lightning within 15 km in the last 10 minutes"><input type="checkbox" id="alertLtg" checked> Lightning nearby</label>
         <label class="check" data-tip="A tracked thunderstorm whose path passes within 8 km in the next hour"><input type="checkbox" id="alertArr" checked> Storm approaching</label>
         <label class="check" data-tip="Radar nowcast: rain starting within 30 minutes"><input type="checkbox" id="alertRain"> Rain soon</label>
+        <label class="check" data-tip="A tropical cyclone within 600 km, or forecast to come within 300 km or bring gales to you. BoM's cyclone warnings alert as well (Include BoM warnings)"><input type="checkbox" id="alertTc" checked> Cyclones nearby</label>
         <label data-tip="Lightning, storm-approaching and rain alerts stay quiet (banner only) in these hours. Warnings always sound">Quiet hours
           <select id="quietFrom"></select> to <select id="quietTo"></select></label>
         <button class="tbtn" id="alertTest" type="button">Test alert</button>
@@ -262,6 +269,16 @@
       <div class="now-facts" id="nowFacts"></div>
       <button class="now-dd" id="nowDd" type="button" hidden title="Dust devil potential from the forecast model. Tap for the map layer"></button>
       <div class="now-actions"><button class="tbtn" id="briefBtn" type="button" title="Today's forecast, warnings and rain, read aloud">🔊 Read me today</button><span class="dim" id="briefText"></span></div>
+    </section>
+
+    <section class="panel heat-panel" id="heatPanel" hidden>
+      <h2>Heat across Australia <select id="heatVar" class="spot-sel" aria-label="What the heat map shows"></select><button class="link-btn" id="heatClose" title="Turn the heat map off">hide</button></h2>
+      <div id="heatBody"></div>
+    </section>
+
+    <section class="panel" id="tcPanel" hidden>
+      <h2>Tropical cyclones</h2>
+      <div id="tcBody"></div>
     </section>
 
     <section class="panel readout" id="readout">
@@ -341,7 +358,7 @@
       <div id="daily" class="daily"></div>
     </section>
 
-    <p class="credit">Radar and observations © Commonwealth of Australia, Bureau of Meteorology. Forecasts from Open-Meteo.</p>
+    <p class="credit">Radar and observations © Commonwealth of Australia, Bureau of Meteorology. Forecasts from Open-Meteo. Tropical cyclones from GDACS.</p>
   </aside>
 </main>
 <div class="tip" id="tip" hidden></div>
@@ -450,23 +467,25 @@
   </div>
 </div>
 <script>if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
-<script src="/static/perf.js?v=22"></script>
-<script src="/static/algo.js?v=22"></script>
-<script src="/static/app.js?v=22"></script>
-<script src="/static/gl.js?v=22"></script>
-<script src="/static/seamless.js?v=22"></script>
-<script src="/static/cells.js?v=22"></script>
-<script src="/static/layers.js?v=22"></script>
-<script src="/static/supercell.js?v=22"></script>
-<script src="/static/alerts.js?v=22"></script>
-<script src="/static/ux.js?v=22"></script>
-<script src="/static/picker.js?v=22"></script>
-<script src="/static/modes.js?v=22"></script>
-<script src="/static/sounding.js?v=22"></script>
-<script src="/static/panels.js?v=22"></script>
-<script src="/static/dustdevil.js?v=22"></script>
-<script src="/static/sightings.js?v=22"></script>
-<script src="/static/icons.js?v=22"></script>
-<script src="/static/health.js?v=22"></script>
+<script src="/static/perf.js?v=23"></script>
+<script src="/static/algo.js?v=23"></script>
+<script src="/static/app.js?v=23"></script>
+<script src="/static/gl.js?v=23"></script>
+<script src="/static/seamless.js?v=23"></script>
+<script src="/static/cells.js?v=23"></script>
+<script src="/static/layers.js?v=23"></script>
+<script src="/static/supercell.js?v=23"></script>
+<script src="/static/alerts.js?v=23"></script>
+<script src="/static/ux.js?v=23"></script>
+<script src="/static/picker.js?v=23"></script>
+<script src="/static/modes.js?v=23"></script>
+<script src="/static/sounding.js?v=23"></script>
+<script src="/static/panels.js?v=23"></script>
+<script src="/static/dustdevil.js?v=23"></script>
+<script src="/static/sightings.js?v=23"></script>
+<script src="/static/heat.js?v=23"></script>
+<script src="/static/cyclones.js?v=23"></script>
+<script src="/static/icons.js?v=23"></script>
+<script src="/static/health.js?v=23"></script>
 </body>
 </html>

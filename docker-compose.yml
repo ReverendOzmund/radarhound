@@ -46,6 +46,11 @@ services:
       WINDY_WEBCAMS_KEY: ""
       # "Lightning nearby" alert distance in km
       LIGHTNING_ALERT_KM: "15"
+      # Heat map: keep each station's temperature for 30 h (for "change since yesterday")
+      HEAT_HISTORY: "on"
+      # Tropical cyclones worldwide from GDACS; alert when one is within this many km of home
+      CYCLONES: "on"
+      CYCLONE_ALERT_KM: "600"
       # All-Australia view: polls every BoM radar's 512 km composite (~66 radars) and stitches a
       # national mosaic every few minutes. Set NATIONAL to "off" to save bandwidth.
       NATIONAL: "on"

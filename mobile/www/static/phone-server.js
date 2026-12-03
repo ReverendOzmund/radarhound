@@ -428,7 +428,8 @@ const WXP = (() => {
         const vals = {}; let tm = null;
         s.querySelectorAll("period").forEach(p => { tm = p.getAttribute("time-utc") || tm; p.querySelectorAll("element").forEach(e => { vals[e.getAttribute("type")] = e.textContent; }); });
         return { name: s.getAttribute("description") || s.getAttribute("stn-name"), wmo: s.getAttribute("wmo-id"), state: st, lat: num(s.getAttribute("lat")), lon: num(s.getAttribute("lon")), time: tm,
-          t: num(vals.air_temperature), td: num(vals.dew_point), dir: num(vals.wind_dir_deg), spd: num(vals.wind_spd_kmh), gust: num(vals.gust_kmh), msl: num(vals.msl_pres), rain: num(vals.rainfall) };
+          t: num(vals.air_temperature), td: num(vals.dew_point), dir: num(vals.wind_dir_deg), spd: num(vals.wind_spd_kmh), gust: num(vals.gust_kmh), msl: num(vals.msl_pres), rain: num(vals.rainfall),
+          app: num(vals.apparent_temp), rh: num(vals["rel-humidity"]), tmax: num(vals.maximum_air_temperature), tmin: num(vals.minimum_air_temperature) };
       }).filter(s => s.lat != null);
     });
   }
@@ -686,6 +687,199 @@ const WXP = (() => {
   }
   setTimeout(sightingsBackfill, 45e3); setInterval(sightingsBackfill, 600e3);
 
+  // ---------------------------------------------------------------- heat map (what the server's /api/heat gives)
+  const HEAT_ANCHORS = [
+    ["Perth", -31.95, 115.86], ["Geraldton", -28.78, 114.61], ["Kalgoorlie", -30.75, 121.47], ["Carnarvon", -24.88, 113.66],
+    ["Port Hedland", -20.31, 118.60], ["Marble Bar", -21.18, 119.75], ["Broome", -17.96, 122.24], ["Kununurra", -15.78, 128.74],
+    ["Albany", -35.02, 117.88], ["Esperance", -33.86, 121.89], ["Newman", -23.36, 119.73],
+    ["Darwin", -12.46, 130.84], ["Katherine", -14.47, 132.26], ["Tennant Creek", -19.65, 134.19], ["Alice Springs", -23.70, 133.88], ["Yulara", -25.24, 130.99],
+    ["Adelaide", -34.93, 138.60], ["Ceduna", -32.13, 133.68], ["Port Augusta", -32.49, 137.77], ["Coober Pedy", -29.01, 134.75], ["Oodnadatta", -27.55, 135.45],
+    ["Melbourne", -37.81, 144.96], ["Mildura", -34.19, 142.16], ["Hobart", -42.88, 147.33],
+    ["Canberra", -35.28, 149.13], ["Sydney", -33.87, 151.21], ["Dubbo", -32.25, 148.60], ["Broken Hill", -31.95, 141.47], ["Bourke", -30.09, 145.94],
+    ["Brisbane", -27.47, 153.03], ["Rockhampton", -23.38, 150.51], ["Townsville", -19.26, 146.82], ["Cairns", -16.92, 145.77],
+    ["Mount Isa", -20.73, 139.49], ["Longreach", -23.44, 144.25], ["Charleville", -26.40, 146.24], ["Weipa", -12.63, 141.87]];
+  const HEAT_HOURLY = { temperature_2m: "t", temperature_850hPa: "t850", wind_speed_850hPa: "ws850", wind_direction_850hPa: "wd850", cloud_cover: "cc",
+    wind_speed_10m: "ws", wind_direction_10m: "wd", relative_humidity_2m: "rh" };
+  async function heatModel(pts) {
+    const key = pts.map(p => `${p[1]},${p[2]}`).join("|");
+    return cached(`heatm|${key}`, 3600e3, async () => {
+      const d = await http("https://api.open-meteo.com/v1/forecast", "json", { params: {
+        latitude: pts.map(p => p[1].toFixed(3)).join(","), longitude: pts.map(p => p[2].toFixed(3)).join(","), hourly: Object.keys(HEAT_HOURLY).join(","),
+        daily: "temperature_2m_max,temperature_2m_min", past_days: 1, forecast_days: 3, timezone: "auto", timeformat: "unixtime", wind_speed_unit: "kmh" } });
+      const rows = Array.isArray(d) ? d : [d], now = Date.now() / 1000;
+      return pts.map(([n, la, lo], i) => {
+        const H = (rows[i] && rows[i].hourly) || {}, T = H.time || [], keep = T.map((t, k) => k).filter(k => T[k] >= now - 27 * 3600 && T[k] <= now + 31 * 3600);
+        const hourly = { time: keep.map(k => T[k]) };
+        for (const [api, short] of Object.entries(HEAT_HOURLY)) hourly[short] = keep.map(k => (H[api] || [])[k] ?? null);
+        const D = (rows[i] && rows[i].daily) || {};
+        return { n, la, lo, utc_offset: (rows[i] && rows[i].utc_offset_seconds) || 0, hourly, daily: { time: D.time || [], tmax: D.temperature_2m_max || [], tmin: D.temperature_2m_min || [] } };
+      });
+    }, 300e3);
+  }
+  // each station's temperature every hour for the last 30 hours, kept on the phone (for "change since yesterday")
+  function heatHistory(stations) {
+    const H = LS.get("heathist", {}), cut = Math.floor(Date.now() / 3600e3) - 30;
+    for (const s of stations) {
+      if (s.t == null || !s.time) continue;
+      const k = `${s.name}|${s.lat.toFixed(2)},${s.lon.toFixed(2)}`, slot = Math.round(Date.parse(s.time) / 3600e3);
+      (H[k] = H[k] || {})[slot] = s.t;
+    }
+    let lo = Infinity, hi = -Infinity;
+    for (const k of Object.keys(H)) {
+      for (const slot of Object.keys(H[k])) { if (+slot < cut) delete H[k][slot]; else { lo = Math.min(lo, +slot); hi = Math.max(hi, +slot); } }
+      if (!Object.keys(H[k]).length) delete H[k];
+    }
+    LS.set("heathist", H);
+    return { H, hours: Number.isFinite(lo) ? hi - lo : 0 };
+  }
+  const CAPITALS = new Set(["Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide", "Hobart", "Darwin"]);
+  async function heat() {
+    const { stations } = await obsmap("national");
+    const { H, hours } = heatHistory(stations);
+    const out = stations.map(s => {
+      const r = { name: s.name, lat: s.lat, lon: s.lon, time: s.time, t: s.t, td: s.td, app: s.app, rh: s.rh, tmax: s.tmax, tmin: s.tmin, dir: s.dir, spd: s.spd, gust: s.gust, msl: s.msl, t24: null };
+      if (r.rh == null && r.t != null && r.td != null) r.rh = Math.round(100 * Math.exp(17.625 * r.td / (243.04 + r.td) - 17.625 * r.t / (243.04 + r.t)));
+      const h = H[`${s.name}|${s.lat.toFixed(2)},${s.lon.toFixed(2)}`];
+      if (h && s.time) { const v = h[Math.round(Date.parse(s.time) / 3600e3) - 24]; if (v != null) r.t24 = v; }
+      return r;
+    });
+    const h = home(), notes = [];
+    const hot = out.filter(s => s.t != null).sort((a, b) => b.t - a.t).slice(0, 3).map(s => [s.name, +s.lat.toFixed(1), +s.lon.toFixed(1)]);
+    let anchors = [];
+    try { anchors = await heatModel([...HEAT_ANCHORS, [h.name || "Home", +h.lat.toFixed(2), +h.lon.toFixed(2)]]); } catch (e) { notes.push(`model numbers unavailable (${e.message})`); }
+    try { if (hot.length) anchors = anchors.concat(await heatModel(hot)); } catch { /* optional */ }
+    // the bundled towns are ranked by population plus a bonus for capitals: take the bonus back off
+    const towns = (DATA.towns.towns || []).map(t => ({ n: t.n, la: t.la, lo: t.lo, pop: t.p >= 5e6 ? t.p - 5e6 : CAPITALS.has(t.n) && t.p > 1e6 ? t.p - 1e6 : t.p }));
+    return { stations: out, anchors, towns, home: h, history_hours: hours, notes, generated: new Date().toISOString() };
+  }
+
+  // ---------------------------------------------------------------- tropical cyclones (GDACS, as the server's /api/cyclones)
+  const GDACS = "https://www.gdacs.org/gdacsapi/api", tcGeo = new Map(), tcTl = new Map();
+  const tcNum = v => { const x = parseFloat(v); return isFinite(x) ? x : null; };
+  const tcTime = s => {
+    if (!s) return null;
+    const m = String(s).match(/^(\d{1,2}) (\w{3}) (\d{4}) (\d{2}):(\d{2})/);
+    if (m) return Date.UTC(+m[3], "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(m[2]) / 3, +m[1], +m[4], +m[5]);
+    const t = Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z");
+    return isNaN(t) ? null : t;
+  };
+  const tcKmLL = (a, b, c, d) => Math.hypot((c - a) * KM, (((d - b + 540) % 360) - 180) * KM * Math.cos((a + c) / 2 * Math.PI / 180));
+  const tcCatOf = m => (m == null ? null : m >= 200 ? 5 : m >= 160 ? 4 : m >= 118 ? 3 : m >= 89 ? 2 : m >= 63 ? 1 : 0);
+  function tcChain(segs) {
+    if (!segs.length) return [];
+    const key = p => `${p[0].toFixed(2)},${p[1].toFixed(2)}`, starts = new Map(), ends = new Set(segs.map(s => key(s[s.length - 1])));
+    for (const s of segs) (starts.get(key(s[0])) || starts.set(key(s[0]), []).get(key(s[0]))).push(s);
+    let cur = segs.find(s => !ends.has(key(s[0]))) || segs[0];
+    const used = new Set([cur]), line = [...cur];
+    for (;;) { const nx = (starts.get(key(cur[cur.length - 1])) || []).find(s => !used.has(s)); if (!nx) break; used.add(nx); line.push(...nx.slice(1)); cur = nx; }
+    return used.size < segs.length ? segs.flat() : line;
+  }
+  function tcGeometry(gj) {
+    const obs = [], fc = [], zones = [];
+    for (const ft of (gj && gj.features) || []) {
+      const pr = ft.properties || {}, g = ft.geometry || {}, cls = String(pr.Class || ""), lab = String(pr.polygonlabel || "");
+      if (g.type === "LineString" && cls.startsWith("Line")) {
+        const seg = (g.coordinates || []).map(c => [c[1], c[0]]);
+        if (seg.length >= 2) (String(pr.forecast).toLowerCase() === "true" ? fc : obs).push(seg);
+      } else if (cls.startsWith("Poly_") && pr.featuretype !== "WindRadii" && /km\/h/.test(lab) && /Polygon/.test(g.type)) {
+        const kmh = parseInt(lab, 10), polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+        const rings = polys.filter(p => p && p[0] && p[0].length > 3).map(p => { const r = p[0], step = Math.max(1, Math.ceil(r.length / 160)); return r.filter((c, i) => i % step === 0).map(c => [+c[1].toFixed(3), +c[0].toFixed(3)]); });
+        if (kmh && rings.length) zones.push({ kmh, rings });
+      }
+    }
+    zones.sort((a, b) => a.kmh - b.kmh);
+    return { obs: tcChain(obs), fc: tcChain(fc), zones };
+  }
+  function tcTimeline(tl) {
+    let items = (tl && tl.channel && tl.channel.item) || [];
+    if (!Array.isArray(items)) items = [items];
+    const pts = new Map();
+    for (const it of items) {
+      if (String(it.actual ?? "True").toLowerCase() === "false") continue;
+      const t = tcTime(it.advisory_datetime), la = tcNum(it.latitude), lo = tcNum(it.longitude);
+      if (t == null || la == null || lo == null) continue;
+      const st = Array.isArray(it.storm_status) ? it.storm_status.find(Boolean) : it.storm_status;
+      pts.set(t, { t, lat: la, lon: lo, w: tcNum(it.wind_speed), p: tcNum(it.pressure) || null, status: String(st || "") });
+    }
+    return [...pts.values()].sort((a, b) => a.t - b.t);
+  }
+  async function tcStorm(f) {
+    const p = f.properties || {}, eid = +p.eventid, epi = +p.episodeid || 0, k = `${eid}|${epi}`;
+    let [lon, lat] = (f.geometry && f.geometry.coordinates) || [null, null];
+    if (!tcGeo.has(k)) { try { tcGeo.set(k, tcGeometry(await http(`${GDACS}/polygons/getgeometry`, "json", { params: { eventtype: "TC", eventid: eid, episodeid: epi } }))); } catch { tcGeo.set(k, { obs: [], fc: [], zones: [] }); } }
+    if (!tcTl.has(k)) {
+      try {
+        const det = await http(`${GDACS}/events/geteventdata`, "json", { params: { eventtype: "TC", eventid: eid } });
+        const url = (((det && det.properties && det.properties.impacts) || []).find(im => im.resource && im.resource.timeline) || {}).resource;
+        tcTl.set(k, url ? tcTimeline(await http(url.timeline, "json")) : []);
+      } catch { tcTl.set(k, []); }
+    }
+    const geo = tcGeo.get(k), track = tcTl.get(k), sev = tcNum((p.severitydata || {}).severity);
+    const ws = track.map(q => q.w).filter(Boolean), top = ws.length ? Math.max(...ws) : null;
+    const f_ = top && sev ? [1, 1.852, 3.6].reduce((a, b) => (Math.abs(top * b - sev) < Math.abs(top * a - sev) ? b : a)) : 3.6;
+    const one = ["JTWC", "NOAA", "NHC", "CPHC"].includes(String(p.source || "").toUpperCase()), sc = one ? 0.88 : 1;
+    let pts = track.map(q => [+q.lat.toFixed(3), +q.lon.toFixed(3), new Date(q.t).toISOString(), q.w ? Math.round(q.w * f_) : null, q.p]);
+    if (!pts.length && geo.obs.length) pts = geo.obs.map(([a, b]) => [a, b, null, null, null]);
+    const last = track[track.length - 1], kmh = last && last.w ? Math.round(last.w * f_) : null;
+    let motion = null;
+    if (track.length >= 2) {
+      const a = track[track.length - 2], b = track[track.length - 1], hrs = (b.t - a.t) / 3600e3;
+      const dy = (b.lat - a.lat) * KM, dx = (((b.lon - a.lon + 540) % 360) - 180) * KM * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180);
+      if (hrs > 0 && hrs <= 36) motion = { dir: Math.round((Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360), kmh: Math.round(Math.hypot(dx, dy) / hrs) };
+    }
+    if (lat == null && pts.length) [lat, lon] = pts[pts.length - 1];
+    const L = ((lon + 540) % 360) - 180;
+    const basin = lat < 0 ? (L >= 90 && L <= 160 ? "Australian region" : L > 160 || L < -120 ? "South Pacific" : L >= 20 ? "South-west Indian Ocean" : "South Atlantic")
+      : L >= 100 ? "North-west Pacific" : L < -140 ? "Central Pacific" : L >= 40 ? "North Indian Ocean" : L < -100 || (L < -85 && lat < 13) ? "North-east Pacific" : "Atlantic";
+    const m = String(p.eventname || "").match(/^([A-Za-z][A-Za-z' -]*?)-\d+$/), m2 = String(p.eventname || "").match(/^(\d+)-/);
+    const name = m ? m[1].toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : m2 ? `System ${m2[1]}` : p.name || "Tropical system";
+    return { id: eid, episode: epi, name, title: p.name, source: p.source, alert: p.alertlevel, current: String(p.iscurrent).toLowerCase() === "true",
+      lat: +(+lat).toFixed(3), lon: +(+lon).toFixed(3), basin, status: last ? last.status : "", kmh, max_kmh: sev ? Math.round(sev) : null, pressure: last ? last.p : null,
+      cat: tcCatOf(kmh ? kmh * sc : null), max_cat: tcCatOf(sev ? sev * sc : null), one_minute: one, motion, from: p.fromdate, to: p.todate, updated: p.datemodified,
+      countries: (p.affectedcountries || []).map(c => c.countryname).filter(Boolean), track: pts, forecast: geo.fc.map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)]), zones: geo.zones,
+      link: (p.url && p.url.report) || `https://www.gdacs.org/report.aspx?eventid=${eid}&episodeid=${epi}&eventtype=TC` };
+  }
+  function cyclones() {
+    return cached("cyclones", 1200e3, async () => {
+      const now = Date.now(), day = t => new Date(t).toISOString().slice(0, 10);
+      const d = await http(`${GDACS}/events/geteventlist/SEARCH`, "json", { params: { eventlist: "TC", fromDate: day(now - 14 * 864e5), toDate: day(now + 864e5), alertlevel: "green;orange;red" } }).catch(e => { if (e instanceof SyntaxError || e.status === 204) return null; throw e; });      // no storms: an empty reply
+      const out = [];
+      for (const f of (d && d.features) || []) {
+        const p = f.properties || {}, to = tcTime(p.todate);
+        if (String(p.iscurrent).toLowerCase() !== "true" && (to == null || now - to > 48 * 3600e3)) continue;
+        try { out.push(await tcStorm(f)); } catch { /* skip this one */ }
+      }
+      out.sort((a, b) => (b.current - a.current) || ((b.max_kmh || 0) - (a.max_kmh || 0)));
+      return { storms: out, enabled: true, source: "GDACS", generated: new Date().toISOString() };
+    }, 300e3);
+  }
+  // the same cyclone alert the server makes (see cyclone_alert in main.py)
+  function tcAlert(s, lat, lon, near) {
+    if (!s.current || s.lat == null) return null;
+    const d0 = tcKmLL(s.lat, s.lon, lat, lon), line = [[s.lat, s.lon], ...(s.forecast || [])];
+    let dmin = null, along = 0, at = 0;
+    for (let i = 0; i < line.length; i++) {
+      const a = line[i], b = line[i + 1] || a, seg = tcKmLL(a[0], a[1], b[0], b[1]), n = Math.max(1, Math.floor(seg / 10));
+      for (let j = 0; j <= n; j++) { const f = j / n, dd = tcKmLL(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, lat, lon); if (dmin == null || dd < dmin) { dmin = dd; at = along + seg * f; } }
+      along += seg;
+    }
+    const inRing = r => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [yi, xi] = r[i], [yj, xj] = r[j]; if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi + 1e-12) + xi) c = !c; } return c; };
+    const zone = (s.zones || []).reduce((m, z) => (z.rings.some(inRing) ? Math.max(m, z.kmh) : m), 0);
+    const warn = zone >= 90 || dmin <= Math.max(100, near) || d0 <= 150;
+    if (!warn && !(d0 <= 600 || dmin <= 300)) return null;
+    const dirs = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+    const brg = (Math.atan2((s.lon - lon) * Math.cos(lat * Math.PI / 180), s.lat - lat) * 180 / Math.PI + 360) % 360;
+    const hrs = s.motion && s.motion.kmh >= 3 && at > 0 ? at / s.motion.kmh : null;
+    let say = `${s.cat ? `Category ${s.cat} tropical cyclone` : "Tropical system"} ${s.name} is ${Math.round(d0)} kilometres ${dirs[Math.round(brg / 45) % 8]} of you`;
+    if (s.motion) say += `, moving ${dirs[Math.round(s.motion.dir / 45) % 8]} at ${s.motion.kmh} kilometres per hour`;
+    say += ".";
+    if (dmin < d0 - 20) say += ` The forecast track brings it within ${Math.max(5, Math.round(dmin / 10) * 10)} kilometres${hrs ? ` in about ${Math.round(hrs)} hours` : ""}.`;
+    if (zone) say += ` Winds of ${zone} kilometres per hour or more are forecast to reach your area.`;
+    say += " Follow Bureau of Meteorology advice.";
+    return { id: `tc-${s.id}-${warn ? "warn" : "watch"}`, source: "radarhound", type: "TC", severity: warn ? 2 : 1, title: `${warn ? "Cyclone threat" : "Cyclone nearby"}: ${s.name}`,
+      areas: [], inside: zone >= 90, near: true, distance_km: Math.round(d0), issued: s.updated, expires: null, text: say, hazards: [], lat: s.lat, lon: s.lon, link: s.link, speech: say };
+  }
+
   // ---------------------------------------------------------------- the router
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
   const bin = buf => new Response(buf, { headers: { "content-type": "application/octet-stream" } });
@@ -719,6 +913,8 @@ const WXP = (() => {
       case "borders": return json({ lines: DATA.borders.lines || DATA.borders || [] });
       case "highways": return json({ lines: DATA.highways.lines || [] });
       case "fires": return json(await fires());
+      case "heat": return json(await heat());
+      case "cyclones": return json(await cyclones());
       case "metar": return json(await metar());
       case "webcams": return json({ webcams: [], enabled: false });
       case "geocode": return json(await geocode(q.get("q")));
@@ -847,5 +1043,5 @@ const WXP = (() => {
 
   document.documentElement.classList.add("phone-mode");
   return { http, cached, home, followed, myRadars, radarById, radarPoint, frameBuf, loopNames, frameIndex, frameBytes, LTG, ltgConnect, DATA, ready, NAT,
-    fcgrid, pointEnv, ddIndex, forecast, warnings: bomWarnings, warningText, stateObs, STATE_OF, dist, loadImageUrl, native, LS, origFetch, KM, nameTime };
+    fcgrid, pointEnv, ddIndex, forecast, warnings: bomWarnings, warningText, stateObs, STATE_OF, dist, loadImageUrl, native, LS, origFetch, KM, nameTime, cyclones, tcAlert };
 })();

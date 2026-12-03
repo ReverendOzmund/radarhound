@@ -390,6 +390,8 @@ function explain() {
   el.innerHTML = `<button class="pop-x" aria-label="Close">×</button><h3>${esc(title)}</h3>
     <p>${esc(e.what)}</p>${extra || `<p><b>How to read it:</b> ${esc(e.read)}</p>`}
     ${e.watch ? `<p><b>Look for:</b> ${esc(e.watch)}</p>` : ""}${e.note ? `<p class="dim">${esc(e.note)}</p>` : ""}
+    ${S.settings.heat && S.settings.view !== "fc" ? `<p><b>Heat map:</b> the colours under the radar are BoM station readings blended between stations (shown over land only, faded where stations are far apart). ▲ marks the hottest station and ▼ the coldest. The Heat panel on the right says who's hottest, roughly how many people are in each heat band, and why.</p>` : ""}
+    ${S.settings.cyclones && S.tc && S.tc.list.some(s => s.current) ? `<p><b>Cyclones:</b> the solid line is where a cyclone has been (coloured by category), the dashed line its forecast track, and the yellow, orange and red areas where winds of 60, 90 and 120 km/h are forecast.</p>` : ""}
     <p class="dim">Tap anywhere on the map for the value there and a forecast for that spot.</p>`;
   el.hidden = false;
   el.querySelector(".pop-x").onclick = () => { el.hidden = true; };
@@ -478,6 +480,10 @@ function paletteItems() {
   add("Action", "Log a sighting (dust devil, funnel, hail…)", () => openSightingDialog());
   add("Action", "Sightings log", () => openSightings());
   tog("sightings", "lyrReports");
+  tog("heat map", "lyrHeat"); tog("tropical cyclones", "lyrCyclones");
+  if (typeof HEAT_VARS !== "undefined") for (const [k, V] of Object.entries(HEAT_VARS))
+    add("Heat map", V.name, () => { S.settings.heatVar = k; if (!S.settings.heat) setHeat(true); $("heatVarMap").value = k; $("heatVarMap").onchange({ target: { value: k } }); }, "colour the map by this");
+  add("Action", "Tropical cyclones list", () => { if (!S.settings.cyclones) $("lyrCyclones").click(); const p = $("tcPanel"); p.hidden = false; p.scrollIntoView({ behavior: "smooth" }); });
   add("Action", "Set home", () => openHomeDialog());
   add("Action", "Find a place on the map", () => toggleFind(true));
   add("Action", "Copy link to this view", copyShareLink);

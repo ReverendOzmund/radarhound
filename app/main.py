@@ -26,7 +26,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import archive, bomftp, bomwarn, derived, dustdevil, extras, himawari, lightning, national, nowcast, satellite, speech, verify, warnings_engine as wxw
+from . import archive, bomftp, bomwarn, cyclones, derived, dustdevil, extras, heat, himawari, lightning, national, nowcast, satellite, speech, verify, warnings_engine as wxw
 from zoneinfo import ZoneInfo
 import numpy as np
 
@@ -112,6 +112,12 @@ DATA = Path(os.getenv("DATA_DIR", "/data"))
 FRAMES = DATA / "frames"
 LAYERS = DATA / "layers"
 STATIC = Path(__file__).parent / "static"
+# heat map: each station's temperature over the last 30 hours (for "change since yesterday")
+HEAT_HISTORY = os.getenv("HEAT_HISTORY", "on").lower() not in ("0", "off", "false", "no")
+HEAT_HIST = heat.History(DATA / "heat_history.json")
+# tropical cyclones (GDACS, worldwide): set CYCLONES=off to stop fetching them
+CYCLONES = os.getenv("CYCLONES", "on").lower() not in ("0", "off", "false", "no")
+CYCLONE_ALERT_KM = float(os.getenv("CYCLONE_ALERT_KM", "600"))     # a cyclone this close (or forecast within half of it) alerts
 UA = {"User-Agent": "Mozilla/5.0 (compatible; Radarhound personal dashboard)"}
 
 PRODUCT_LABELS = {
@@ -579,6 +585,7 @@ async def lifespan(app):
         *( [asyncio.create_task(bomwarn.run(DATA, warning_feeds, ftp_ok=lambda: time.time() >= _ftp_down_until))] if RADAR_SOURCE != "web" else []),
         asyncio.create_task(lightning.collector(app.state.strikes, lightning_centres)),
         asyncio.create_task(sightings_backfill()),
+        *( [asyncio.create_task(heat_history_loop())] if HEAT_HISTORY else []),
     ]
     yield
     for t in tasks:
@@ -1479,6 +1486,103 @@ async def get_fires():
         raise HTTPException(502, f"fire data unavailable: {e}")
 
 
+async def heat_history_loop():
+    """Every 20 minutes, note each station's temperature, so the heat map can show the change since
+    yesterday (the national observations are cached anyway, so this costs at most 7 small BoM files)."""
+    await asyncio.sleep(90)
+    while True:
+        try:
+            HEAT_HIST.add((await get_obsmap("national"))["stations"])
+        except Exception as e:
+            log.info("heat history: observations unavailable (%s)", getattr(e, "detail", e))
+        await asyncio.sleep(1200)
+
+
+@app.get("/api/heat")
+async def get_heat():
+    """Everything the heat map and its "who" and "why" need: every BoM station across Australia (now,
+    feels-like, humidity, today's max and min, 24 hours ago), model numbers for the main towns, home and
+    the hottest stations, and town populations. The page does the analysis."""
+    stations = (await get_obsmap("national"))["stations"]
+    if HEAT_HISTORY:
+        HEAT_HIST.add(stations)
+    out = heat.enrich(stations, HEAT_HIST if HEAT_HISTORY else None)
+    fixed = heat.ANCHORS + [(HOME["name"] or "Home", round(HOME["lat"], 2), round(HOME["lon"], 2))]
+    hot = sorted((s for s in out if s["t"] is not None), key=lambda s: -s["t"])[:3]
+    extra = [(s["name"], round(s["lat"], 1), round(s["lon"], 1)) for s in hot
+             if not any(cyclones.km(s["lat"], s["lon"], p[1], p[2]) < 40 for p in fixed)]      # already covered by a listed town
+    anchors, notes = [], []
+    try:
+        anchors += await cached(f"heatmodel|{HOME['lat']:.2f},{HOME['lon']:.2f}", 3600, lambda: heat.model_points(app.state.http, fixed))
+    except Exception as e:
+        notes.append(f"model numbers unavailable ({getattr(e, 'detail', e)})")
+    try:
+        if extra:
+            key = "|".join(f"{p[1]},{p[2]}" for p in extra)
+            anchors += await cached(f"heatmodel-hot|{key}", 3600, lambda: heat.model_points(app.state.http, extra))
+    except Exception:
+        pass
+    try:
+        towns = await cached("heattowns", 86400, lambda: heat.pop_towns(app.state.http, DATA))
+    except Exception as e:
+        towns = []
+        notes.append(f"town populations unavailable ({e})")
+    return {"stations": out, "anchors": anchors, "towns": towns, "home": HOME,
+            "history_hours": HEAT_HIST.hours() if HEAT_HISTORY else 0, "notes": notes,
+            "generated": datetime.now(timezone.utc).isoformat()}
+
+
+async def cyclone_list():
+    if not CYCLONES:
+        return []
+    return await cached("cyclones", 1200, lambda: cyclones.storms(app.state.http))
+
+
+@app.get("/api/cyclones")
+async def get_cyclones():
+    """Tropical cyclones active now (or in the last two days) anywhere in the world, from GDACS."""
+    if not CYCLONES:
+        return {"storms": [], "enabled": False}
+    try:
+        return {"storms": await cyclone_list(), "enabled": True, "source": "GDACS",
+                "generated": datetime.now(timezone.utc).isoformat()}
+    except Exception as e:
+        raise HTTPException(502, f"cyclone data unavailable: {e}")
+
+
+def cyclone_alert(s, plat, plon, near_km, tz):
+    """An alert when a live cyclone is within CYCLONE_ALERT_KM of the point, or its forecast track comes
+    within half that, or its gale swath covers the point. Two stages, each alerting once."""
+    if not s.get("current") or s.get("lat") is None:
+        return None
+    d0 = cyclones.km(s["lat"], s["lon"], plat, plon)
+    dmin, hrs = cyclones.closest_approach(s, plat, plon)
+    zone = cyclones.zone_at(s, plat, plon)
+    if zone >= 90 or (dmin is not None and dmin <= max(100, near_km)) or d0 <= 150:
+        stage, sev = "warn", 2
+    elif d0 <= CYCLONE_ALERT_KM or (dmin is not None and dmin <= CYCLONE_ALERT_KM / 2):
+        stage, sev = "watch", 1
+    else:
+        return None
+    brg = (math.degrees(math.atan2((s["lon"] - plon) * math.cos(math.radians(plat)), s["lat"] - plat)) + 360) % 360
+    dirs = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+    where = f"{d0:.0f} kilometres {dirs[round(brg / 45) % 8]} of {HOME['name'] if (plat, plon) == (HOME['lat'], HOME['lon']) else 'you'}"
+    kind = f"Category {s['cat']} tropical cyclone" if s.get("cat") else "Tropical system"
+    say = f"{kind} {s['name']} is {where}"
+    if s.get("motion"):
+        say += f", moving {dirs[round(s['motion']['dir'] / 45) % 8]} at {s['motion']['kmh']} kilometres per hour"
+    say += "."
+    if dmin is not None and dmin < d0 - 20:
+        say += f" The forecast track brings it within {max(5, round(dmin, -1)):.0f} kilometres" + (f" in about {round(hrs)} hours." if hrs else ".")
+    if zone:
+        say += f" Winds of {zone} kilometres per hour or more are forecast to reach your area."
+    say += " Follow Bureau of Meteorology advice."
+    return {"id": f"tc-{s['id']}-{stage}", "source": "radarhound", "type": "TC", "severity": sev,
+            "title": f"{'Cyclone threat' if stage == 'warn' else 'Cyclone nearby'}: {s['name']}", "areas": [], "inside": zone >= 90,
+            "near": True, "distance_km": round(d0), "issued": s.get("updated"), "expires": None,
+            "text": say, "hazards": [], "lat": s["lat"], "lon": s["lon"], "link": s.get("link"), "speech": _speakable(say)}
+
+
 @app.get("/api/obssounding")
 async def get_obssounding(station: str | None = None):
     st = station or OBS_SOUNDING_STATION
@@ -2000,6 +2104,14 @@ async def get_alerts(lat: float | None = None, lon: float | None = None, near: f
                     "text": f"A gust of {g:.0f} km/h was measured at {st['name']}.", "hazards": [],
                     "speech": f"Damaging wind gust of {g:.0f} kilometres per hour measured at {st['name']}."})
     out += await _extra_alerts(plat, plon, now, tz)
+    # tropical cyclones close by, or forecast to come close
+    try:
+        for s in await cyclone_list():
+            a = cyclone_alert(s, plat, plon, near, tz)
+            if a:
+                out.append(a)
+    except Exception as e:
+        log.info("cyclone alerts skipped: %s", e)
     # near ones first (most severe first), then the rest by distance
     out.sort(key=lambda a: (not a["near"], -a["severity"], a["distance_km"] if a["distance_km"] is not None else 0))
     return {"alerts": out, "point": [plat, plon], "generated": now.isoformat()}
