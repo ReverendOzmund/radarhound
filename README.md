@@ -52,7 +52,12 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
   zones, distance and closest approach to home, BoM's cyclone warnings, and a "Cyclones nearby" alert.
   Modes → **Cyclone watch**. [More](#tropical-cyclones)
 - Both are on the web page and in the app's server mode as soon as you [update](#updating) the server.
-  The app's phone mode (no server) gets them with the next APK release.
+- **Android app 2.3.0** brings them to phone mode too (plus Log sighting and dust devil potential, which
+  phone mode didn't have yet). Get it from your server (`http://<server-ip>:8686/app`) or
+  [Releases](https://github.com/ReverendOzmund/radarhound/releases/latest).
+  **One-off:** 2.3.0 is signed with a new key, so Android won't install it over an older Radarhound app.
+  Uninstall the old app first, then install 2.3.0 and enter your server address again. Updates after
+  this install over the top as normal.
 
 ## What's in it
 
@@ -85,6 +90,7 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
 1. Start Radarhound on your PC or server (see Run below).
 2. On the phone, open `http://<server-ip>:8686/app` in Chrome and tap **Download for Android**.
 3. Open the downloaded `radarhound.apk`. The first time, Android asks you to allow installs from Chrome.
+   (Coming from an app older than 2.3.0? Uninstall it first: 2.3.0 is signed with a new key.)
 4. Open Radarhound and enter the server address shown on that page (for example `http://192.168.1.50:8686`).
    The app remembers it; tap ⇄ at the top of Radarhound to switch servers.
 
@@ -279,9 +285,9 @@ The app's start screen offers two ways to run, and ⇄ at the top switches betwe
   watches, lightning, forecast map layers, soundings, the rain-in-the-next-hour card, BoM warnings,
   station and airport obs, NASA satellite, Find, Read me today and all the alerts while it's open.
   With the app closed, phone mode alerts cover BoM warnings near you and lightning within 15 km.
-  The heat map and tropical cyclones are built into phone mode as well, but phone mode runs the page
-  inside the APK, so they arrive there with the next APK release (server mode has them as soon as the
-  server is updated).
+  The heat map and tropical cyclones are in phone mode from app 2.3.0. Phone mode runs the page inside
+  the APK, so new features reach it with each app release (server mode has them as soon as the server
+  is updated).
   Server only: 48-hour history, raw volume scans (rotation and hail detection, cross-sections), raw
   Himawari bands with cloud-top temperatures, observed soundings and the verification log.
   Phone mode uses more data and battery while open, since the phone does the server's fetching.

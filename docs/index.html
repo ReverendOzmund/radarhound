@@ -93,7 +93,7 @@
       tornado tools, and its own NWS-style warnings read out loud. Free data, no API keys, one Docker container, plus an Android app.</p>
     <div class="cta">
       <a class="btn primary" href="#install">Get started</a>
-      <a class="btn ghost" href="https://github.com/ReverendOzmund/radarhound/releases">Download the Android app</a>
+      <a class="btn ghost" href="https://github.com/ReverendOzmund/radarhound/releases/latest">Download the Android app</a>
     </div>
     <figure class="shot"><img src="img/satellite.jpg" alt="Radarhound showing the national view with Himawari infrared, a rain-in-the-next-hour card and storm threat ratings" width="1600" height="978"></figure>
     <p class="caption">The national view with Himawari infrared, the rain-in-the-next-hour card and storm threat ratings.</p>
@@ -101,8 +101,9 @@
 
   <section id="new">
     <h2>New: heat and cyclones</h2>
-    <p class="sub">Two new layers, each with its own panel and a one-click mode (Modes → Heat, Modes → Cyclone watch). In the web page and the phone app's server
-      mode as soon as you <a href="#update">update</a>; the app's phone mode gets them with the next APK.</p>
+    <p class="sub">Two new layers, each with its own panel and a one-click mode (Modes → Heat, Modes → Cyclone watch). In the web page and the app's server mode as
+      soon as you <a href="#update">update</a>, and in phone mode from <a href="https://github.com/ReverendOzmund/radarhound/releases/latest">app 2.3.0</a>
+      (uninstall an older Radarhound app first: 2.3.0 is signed with a new key).</p>
     <div class="new">
       <div class="card"><img src="img/heat.jpg" alt="Radarhound's heat map across Australia from BoM stations, with the Heat across Australia panel listing the hottest places, people in each heat band and reasons" width="1600" height="978" loading="lazy">
         <div class="body"><span class="k">Heat map</span><h3>What's hot, who's in it, and why</h3>
@@ -176,7 +177,7 @@ docker compose up -d --build</pre>
         Set your local radars and state warnings feed in <code>docker-compose.yml</code> (see the
         <a href="https://github.com/ReverendOzmund/radarhound#configure">README</a>).</li>
       <li>Phone: open <code>http://&lt;your-server&gt;:8686/app</code> on Android, or grab the APK from
-        <a href="https://github.com/ReverendOzmund/radarhound/releases">Releases</a> and choose "Run on this phone".</li>
+        <a href="https://github.com/ReverendOzmund/radarhound/releases/latest">Releases</a> and choose "Run on this phone".</li>
     </ol>
     <figure class="shot" style="margin-top:20px"><img src="img/radar-picker.jpg" alt="The radar picker: pinned radars, the nearest radars to home, then every BoM radar by state" width="1600" height="978"></figure>
     <p class="caption">Ctrl+K: one search box for modes, layers, radars, settings and places.</p>
