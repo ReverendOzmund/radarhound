@@ -70,6 +70,9 @@
     text-transform: uppercase; padding: 3px 9px; border-radius: 6px; margin-right: 8px; vertical-align: 3px; }
   .hero .newline { display: inline-block; margin: 0 0 18px; color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px 5px 6px; font-size: 15px; }
   .hero .newline:hover { border-color: var(--amber); }
+  .two > * { min-width: 0; }
+  .upd { grid-template-columns: 1fr; }
+  .upd pre { margin: 6px 0 14px; }
   footer { margin-top: 64px; padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
   @media (max-width: 820px) { nav a:not(.gh) { display: none; } .two, .split, .new { grid-template-columns: 1fr; } .hero { padding-top: 38px; } }
 </style>
@@ -77,7 +80,7 @@
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#"><img src="img/logo.svg" alt="" width="34" height="34">Radarhound</a>
-  <nav><a href="#new">What's new</a><a href="#features">Features</a><a href="#modes">Server or phone</a><a href="#install">Install</a><a href="#data">Data</a>
+  <nav><a href="#new">What's new</a><a href="#features">Features</a><a href="#modes">Server or phone</a><a href="#install">Install</a><a href="#update">Update</a><a href="#data">Data</a>
     <a class="gh" href="https://github.com/ReverendOzmund/radarhound">GitHub</a></nav>
 </div></header>
 
@@ -98,8 +101,8 @@
 
   <section id="new">
     <h2>New: heat and cyclones</h2>
-    <p class="sub">Two new layers, each with its own panel and a one-click mode (Modes → Heat, Modes → Cyclone watch). Both work in the phone app's
-      server mode and phone mode.</p>
+    <p class="sub">Two new layers, each with its own panel and a one-click mode (Modes → Heat, Modes → Cyclone watch). In the web page and the phone app's server
+      mode as soon as you <a href="#update">update</a>; the app's phone mode gets them with the next APK.</p>
     <div class="new">
       <div class="card"><img src="img/heat.jpg" alt="Radarhound's heat map across Australia from BoM stations, with the Heat across Australia panel listing the hottest places, people in each heat band and reasons" width="1600" height="978" loading="lazy">
         <div class="body"><span class="k">Heat map</span><h3>What's hot, who's in it, and why</h3>
@@ -166,7 +169,9 @@
       <li>Get Radarhound and start it:
         <pre>git clone https://github.com/ReverendOzmund/radarhound.git
 cd radarhound
-docker compose up -d --build</pre></li>
+docker compose up -d --build</pre>
+        No git? Download the <a href="https://github.com/ReverendOzmund/radarhound/archive/refs/heads/main.zip">zip</a>, unzip it and run
+        <code>docker compose up -d --build</code> in that folder.</li>
       <li>Open <code>http://localhost:8686</code>. The welcome tour asks how much detail you want and where home is.
         Set your local radars and state warnings feed in <code>docker-compose.yml</code> (see the
         <a href="https://github.com/ReverendOzmund/radarhound#configure">README</a>).</li>
@@ -175,6 +180,34 @@ docker compose up -d --build</pre></li>
     </ol>
     <figure class="shot" style="margin-top:20px"><img src="img/radar-picker.jpg" alt="The radar picker: pinned radars, the nearest radars to home, then every BoM radar by state" width="1600" height="978"></figure>
     <p class="caption">Ctrl+K: one search box for modes, layers, radars, settings and places.</p>
+  </section>
+
+  <section id="update">
+    <h2>Update</h2>
+    <p class="sub">Run these in your Radarhound folder (the one with <code>docker-compose.yml</code>). Your settings, history and
+      <code>docker-compose.yml</code> are kept. Then reload the page.</p>
+    <div class="two upd">
+      <div class="card"><span class="k">Linux, ZimaOS, NAS</span><h3>Over SSH</h3>
+        <p>Installed with git:</p>
+        <pre>git pull
+sudo docker compose up -d --build</pre>
+        <p>No git (zip install, ZimaOS):</p>
+        <pre>sudo cp docker-compose.yml /tmp/rh-compose.yml
+curl -L https://github.com/ReverendOzmund/radarhound/archive/refs/heads/main.tar.gz | sudo tar xz --strip-components=1
+sudo cp /tmp/rh-compose.yml docker-compose.yml
+sudo docker compose up -d --build</pre></div>
+      <div class="card"><span class="k">Windows</span><h3>PowerShell</h3>
+        <p>Installed with git:</p>
+        <pre>git pull
+docker compose up -d --build</pre>
+        <p>Installed from a zip:</p>
+        <pre>Remove-Item $env:TEMP\rh-new -Recurse -Force -ErrorAction SilentlyContinue
+Invoke-WebRequest https://github.com/ReverendOzmund/radarhound/archive/refs/heads/main.zip -OutFile $env:TEMP\rh.zip
+Expand-Archive $env:TEMP\rh.zip -DestinationPath $env:TEMP\rh-new -Force
+robocopy $env:TEMP\rh-new\radarhound-main . /E /XF docker-compose.yml
+docker compose up -d --build</pre></div>
+    </div>
+    <p class="caption">Not sure where the folder is, or something went wrong? See <a href="https://github.com/ReverendOzmund/radarhound#updating">Updating in the README</a>.</p>
   </section>
 
   <section id="data">

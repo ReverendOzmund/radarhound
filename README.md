@@ -2,8 +2,8 @@
 
 **A RadarScope + Windy style weather workstation for Australia that you run yourself.** Live BoM radar
 and Doppler, every radar stitched into one map, raw dual-pol volumes, Himawari satellite, live lightning,
-Windy-style forecast maps, soundings, storm tracking, supercell and tornado tools, and its own automated
-NWS-style warnings with spoken alerts. Free data sources, no API keys, one Docker container. Plus an
+Windy-style forecast maps, soundings, a national heat map, tropical cyclone tracking, storm tracking,
+supercell and tornado tools, and its own automated NWS-style warnings with spoken alerts. Free data sources, no API keys, one Docker container. Plus an
 Android app that connects to your server or runs the whole thing on the phone.
 
 ![Radarhound: national view with Himawari true colour, the rain-in-the-next-hour card and model watches](docs/img/satellite.jpg)
@@ -14,9 +14,10 @@ Android app that connects to your server or runs the whole thing on the phone.
 
 Project page: https://reverendozmund.github.io/radarhound/
 
-> **New:** a [heat map](#heat-map) of every BoM station with what's hottest, who's in the heat and why, and
-> [tropical cyclone tracking](#tropical-cyclones) around Australia with tracks, forecast tracks, wind zones
-> and alerts. Try Modes → **Heat** or Modes → **Cyclone watch**.
+**Contents:** [Quick start](#quick-start) · [What's new](#whats-new) · [Updating](#updating) ·
+[What's in it](#whats-in-it) · [Phone app](#phone-app-and-pc) · [Configure](#configure) ·
+[Heat map](#heat-map) · [Tropical cyclones](#tropical-cyclones) · [Modes](#modes) ·
+[Radarhound warnings](#radarhound-warnings-automated-unofficial) · [Data and terms](NOTICE.md)
 
 ## Quick start
 
@@ -26,14 +27,32 @@ You need [Docker](https://docs.docker.com/get-docker/) (Docker Desktop on Window
     cd radarhound
     docker compose up -d --build
 
-Open http://localhost:8686. The welcome tour asks how much detail you want (Simple, Storm chaser or
-Pro) and where home is. To follow your local radars from the start, set `RADARS` (BoM radar numbers)
-and `WARNINGS_FEED` (your state) in `docker-compose.yml`; see [Configure](#configure).
+No git? Download the [zip](https://github.com/ReverendOzmund/radarhound/archive/refs/heads/main.zip),
+unzip it, and run `docker compose up -d --build` in the unzipped folder.
+
+Open http://localhost:8686 (or `http://<server-ip>:8686` from another device). The welcome tour asks how
+much detail you want (Simple, Storm chaser or Pro) and where home is. To follow your local radars from the
+start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `docker-compose.yml`; see
+[Configure](#configure).
+
+**Already running Radarhound?** See [Updating](#updating) for Windows and Linux.
 
 | | |
 |---|---|
 | ![Radar picker: your radars, nearest first, then by state](docs/img/radar-picker.jpg) | ![Phone app start screen](docs/img/app-start.jpg) |
 | The radar picker: search, pin your radars (★), nearest first | The Android app: your server, or no server at all |
+
+## What's new
+
+**December 2026**
+- **Heat map:** every BoM station across Australia as one heat map (now, feels like, today's high,
+  overnight low, change since yesterday, dew point), with the hottest places, roughly how many people are
+  in each heat band, and plain-English reasons place by place. Modes → **Heat**. [More](#heat-map)
+- **Tropical cyclones:** every cyclone in the Australian region, with its track, forecast track and wind
+  zones, distance and closest approach to home, BoM's cyclone warnings, and a "Cyclones nearby" alert.
+  Modes → **Cyclone watch**. [More](#tropical-cyclones)
+- Both are on the web page and in the app's server mode as soon as you [update](#updating) the server.
+  The app's phone mode (no server) gets them with the next APK release.
 
 ## What's in it
 
@@ -56,7 +75,7 @@ and `WARNINGS_FEED` (your state) in `docker-compose.yml`; see [Configure](#confi
 - **Forecasts:** 30+ Windy-style map layers (wind particles, CAPE, SCP/STP, helicity, upper air, sea,
   air quality), model comparison, skew-T soundings, a rain-in-the-next-hour nowcast and BoM-style rain ranges
 - **Alerts:** tone and spoken alerts (NWS style) on the page and the phone for warnings, lightning,
-  approaching storms and rain, with quiet hours and a spoken morning summary
+  approaching storms, rain and nearby cyclones, with quiet hours and a spoken morning summary
 - **Friendly:** detail levels, a welcome tour, Explain for every product, command search, share links,
   favourites and a kiosk view
 
@@ -77,7 +96,7 @@ and `WARNINGS_FEED` (your state) in `docker-compose.yml`; see [Configure](#confi
   7:32 PM. This includes your location." Tornado warnings use the alarm volume, so they are heard on
   silent. Allow notifications, and say yes to "ignore battery optimisation" so Android doesn't put the
   check to sleep. To change these options later, tap the switch-server button at the top of Radarhound.
-- **Web page:** Display, Alerts. Same tone and voice while the page is open (touch the page once after
+- **Web page:** Layers and settings, Alerts tab. Same tone and voice while the page is open (touch the page once after
   opening it; browsers block sound until you do). "Test alert" plays a sample.
 - Alerts include BoM's own severe warnings (labelled BoM) as well as Radarhound's, unless you untick it.
 - What alerts: Radarhound tornado, severe thunderstorm and flash flood warnings; BoM severe thunderstorm,
@@ -260,6 +279,9 @@ The app's start screen offers two ways to run, and ⇄ at the top switches betwe
   watches, lightning, forecast map layers, soundings, the rain-in-the-next-hour card, BoM warnings,
   station and airport obs, NASA satellite, Find, Read me today and all the alerts while it's open.
   With the app closed, phone mode alerts cover BoM warnings near you and lightning within 15 km.
+  The heat map and tropical cyclones are built into phone mode as well, but phone mode runs the page
+  inside the APK, so they arrive there with the next APK release (server mode has them as soon as the
+  server is updated).
   Server only: 48-hour history, raw volume scans (rotation and hail detection, cross-sections), raw
   Himawari bands with cloud-top temperatures, observed soundings and the verification log.
   Phone mode uses more data and battery while open, since the phone does the server's fetching.
@@ -273,7 +295,7 @@ the app so phone mode gets the same page.
 its readout. If the place is beyond the current radar, the map switches to the all-Australia view.
 
 ## Home, radars and saved cases
-Display -> Home opens the home dialog: type an address, suburb or town into the search box and pick
+Layers and settings → Map → **Set home** opens the home dialog: type an address, suburb or town into the search box and pick
 the match (OpenStreetMap / Open-Meteo search, Australia only; GEOCODE_COUNTRY changes the country),
 or type coordinates, pick on the map, or use your location (browsers
 only allow that over https or on localhost). The same dialog sets which BoM radars to follow. You can
@@ -350,12 +372,12 @@ cyclonic storm motion into the storm-relative velocity settings.
 to home. Export records the current loop (all panes) as a WebM video.
 
 ## Forecast view (Windy-style)
-The Forecast button on the toolbar swaps the radar for model forecast fields on a 60 km grid out to
+The Forecast button on the toolbar swaps the radar for model forecast fields on a ~100 km grid out to
 48 hours: wind, gusts, temperature, rain, cloud, pressure and CAPE, with animated wind particles and
 optional isobars. Pick the model (best match, ECMWF, GFS, ICON, ACCESS-G); the loop bar steps through
 forecast hours.
 
-## Map extras (Display panel)
+## Map extras (Layers and settings)
 - Station obs: every BoM station in the state plotted with temperature, wind barb and big gusts
   (OBS_MAP_PRODUCT, default IDW60920 = WA; use IDN/IDV/IDQ/IDS/IDT/IDD60920 elsewhere).
 - Town labels: "Sharp" draws GeoNames towns (downloaded once) so labels stay crisp at any zoom.
@@ -381,7 +403,7 @@ red for thunderstorm, severe weather, cyclone or tsunami warnings. Each one link
 Radarhound has a web app manifest, so phones and desktop Chrome/Edge offer "Install" when the page is
 served over https (for example behind a reverse proxy) or opened on localhost.
 
-## Forecast view, second pass
+## Forecast layers
 - 30+ layers in groups: Surface (wind, gusts, temperature, dew point, humidity, wet-bulb, pressure, UV),
   Rain and storms (rain, rain accumulation, CAPE, lifted index), Clouds (total, low, mid, high,
   visibility, freezing level), Upper air at 925 to 250 hPa (wind with jet-stream particles,
@@ -393,7 +415,7 @@ served over https (for example behind a reverse proxy) or opened on localhost.
 - Open-Meteo's free tier allows 10,000 calls a day and counts every grid point as a call, so the
   grid is 13 x 13 (100 km) and cached for 3 hours. If you hit the limit the view says so; it resets.
 
-## Radar extras, second pass
+## More radar tools
 - Hydrometeor class (raw volume): rule-based dual-pol classification per gate: biological, clutter,
   ice crystals, dry snow, wet snow (melting layer), rain, heavy rain, big drops, graupel, hail, large
   hail. Uses the freezing level for the scan time. Plus a dual-pol rain rate (R(Z) and R(KDP)).
@@ -499,22 +521,41 @@ and cancelled when the storm weakens. A new warning covering home sounds an alar
 Model watches (refreshed every 6 h from the forecast grid): tornado (STP >= 1), severe thunderstorm
 (SCP >= 2), damaging wind (gusts >= 90 km/h), extreme heat (>= 40 C), fire weather (FFDI >= 50,
 drought factor assumed 10). These are automated and unofficial: always follow BoM warnings.
-A Fire danger (FFDI) forecast layer was added too.
+There is a Fire danger (FFDI) forecast layer too.
 
 ## Updating
-App files are stamped with a fingerprint of their contents, so after `docker compose up -d --build` a
-normal reload picks up the new version (no stale cached scripts). The phone app updates itself the
-same way; the APK only needs reinstalling if `app/static/downloads/radarhound.apk` changes.
 
-If you cloned with git, `git pull` then `docker compose up -d --build` is all it takes. Without git, the
-steps below fetch the latest code over the top of your folder and keep your own `docker-compose.yml`.
+Updating swaps in the new code and rebuilds the container. Your saved data (home, radars, history,
+sightings, heat history) lives in the Docker volume and is kept. Every way below keeps your own
+`docker-compose.yml` too.
 
-**Linux, ZimaOS and other NAS boxes** (over SSH; drop `sudo` if your Docker doesn't need it). Not sure
-which folder Radarhound runs from? This prints it:
+New settings get sensible defaults, so an old `docker-compose.yml` keeps working. To see every option,
+compare yours with the [one in the repo](docker-compose.yml) or read [Configure](#configure).
 
-    sudo docker inspect $(sudo docker ps --format '{{.Names}}' | grep -i radarhound | head -1) --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}'
+### Which folder is Radarhound in?
 
-Then, from that folder:
+It's the folder with `docker-compose.yml` in it, where you first ran `docker compose up`. To ask Docker
+(the same line works in a Linux shell and in Windows PowerShell; add `sudo` in front on Linux if your
+Docker needs it):
+
+    docker ps --filter name=radarhound --format '{{.Names}}  {{.Label `com.docker.compose.project.working_dir`}}'
+
+On ZimaOS it is often under `/DATA/AppData/radarhound/`.
+
+### Linux, ZimaOS, Unraid and other NAS boxes
+
+Over SSH. Drop `sudo` if your user can run Docker without it.
+
+**If you installed with `git clone`:**
+
+    cd /path/to/radarhound
+    git pull
+    sudo docker compose up -d --build
+
+(If `git pull` complains about your local changes to `docker-compose.yml`, run `git stash`, `git pull`,
+then `git stash pop`.)
+
+**If you installed from a zip, or there's no git on the box** (ZimaOS has none by default):
 
     cd /path/to/radarhound
     sudo cp docker-compose.yml /tmp/rh-compose.yml
@@ -522,14 +563,57 @@ Then, from that folder:
     sudo cp /tmp/rh-compose.yml docker-compose.yml
     sudo docker compose up -d --build
 
-**Windows** (PowerShell, from your Radarhound folder):
+### Windows
 
+In PowerShell. Docker Desktop must be running.
+
+**If you installed with `git clone`:**
+
+    cd C:\path\to\radarhound
+    git pull
+    docker compose up -d --build
+
+**If you installed from a zip:**
+
+    cd C:\path\to\radarhound
+    Remove-Item $env:TEMP\rh-new -Recurse -Force -ErrorAction SilentlyContinue
     Invoke-WebRequest https://github.com/ReverendOzmund/radarhound/archive/refs/heads/main.zip -OutFile $env:TEMP\rh.zip
     Expand-Archive $env:TEMP\rh.zip -DestinationPath $env:TEMP\rh-new -Force
     robocopy $env:TEMP\rh-new\radarhound-main . /E /XF docker-compose.yml
     docker compose up -d --build
 
-Your saved data (home, radars, history, sightings) lives in the Docker volume and isn't touched.
+(robocopy lists the files it copied; that's normal, not an error.)
+
+### macOS
+
+Same as Linux, in Terminal, without `sudo`.
+
+### Check it worked
+
+    docker compose ps
+    docker compose logs --tail 30
+
+The container should say `Up`, and the log should end with `Application startup complete`. Reload the
+page in your browser: app files carry a fingerprint of their contents, so a normal reload picks up the
+new version. If it still looks old, press Ctrl+F5 (Cmd+Shift+R on a Mac).
+
+Docker keeps the old image around after a rebuild. To free the space: `docker image prune -f`.
+
+### The phone app
+
+- **Server mode** shows your server's page, so it has everything new as soon as the server is updated.
+- **Phone mode** runs its own copy of the page inside the APK, so new features reach it only with a new
+  APK: open `http://<server-ip>:8686/app` on the phone and tap **Download for Android** when a new one is
+  out (it installs over the old one and keeps your settings).
+
+### If something goes wrong
+
+- `docker: 'compose' is not a docker command`: your Docker is older. Use `docker-compose` (with a dash)
+  instead of `docker compose`.
+- `permission denied ... docker.sock` on Linux: put `sudo` in front of the docker commands.
+- `port is already allocated`: something else uses port 8686. Change the left number in `ports:` in
+  `docker-compose.yml` (for example `"8687:8686"`) and open that port instead.
+- The build fails part-way (network blip): run `docker compose up -d --build` again.
 
 ### Coming from wxdeck
 Radarhound was called wxdeck. The old environment names (WXDECK_PASSWORD, WXDECK_WARNINGS) still work,
@@ -549,10 +633,10 @@ Your own radars keep RETENTION_HOURS of frames. Radars followed only for storms 
 keep 6 hours, and the national mosaic's source images 2 hours.
 
 ## Speed
-- Press P (or Display, Performance overlay) for frame rate, draw and decode times, and how long each
+- Press P (or Layers and settings → More → Performance overlay) for frame rate, draw and decode times, and how long each
   API call took.
 - Raw volumes render on the GPU (WebGL). If the GPU turns out slower than the CPU (software
-  emulation), Radarhound switches to the CPU by itself; "GPU rendering" in Display forces it off.
+  emulation), Radarhound switches to the CPU by itself; "GPU rendering" (Layers and settings → More) forces it off.
 - Radar loops arrive in one request and are decoded in a background worker, along with storm-cell
   detection and the live couplet finder, so the map never stalls.
 - Satellite images are WebP (about 8x smaller), forecast grids and lightning come as compact binary,
@@ -564,7 +648,7 @@ anywhere and Radarhound pulls the live loops of the radars in view (128 km near 
 the gaps between them) and blends them on the GPU, each reprojected so neighbouring radars line up,
 with the nearest radar winning where they overlap. Radars are followed in the background for 2 hours
 as you pan. The readout names the radar it's reading from. Turn it off with "Seamless national" in
-Display. Single-radar modes picked from the national map use the radar nearest to where you're
+Layers and settings → Radar. Single-radar modes picked from the national map use the radar nearest to where you're
 looking, and the national map stays one pane (extra panes would only repeat the same mosaic).
 
 ## Storm threats: supercell and tornado ratings
@@ -584,7 +668,7 @@ shown on Radarhound warnings, in the Storm threats panel and as tags on the map,
 ## Views
 The switch at the top of the map picks Radar, Both (satellite under radar) or Satellite. Satellite view
 has its own 10-minute Himawari loop and zooms out to a ~3000 km regional view with coastlines.
-The Lightning button (or L) toggles strikes. Satellite channel and opacity are under Display.
+The Lightning button (or L) toggles strikes. Satellite channel and opacity are in Layers and settings → Satellite.
 Infrared and water vapour channels show the brightness temperature under the cursor (cloud-top
 temperature over cloud). Himawari skips the 02:40 UTC scan every day, so that frame is never there.
 
