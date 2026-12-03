@@ -839,6 +839,8 @@ const WXP = (() => {
       countries: (p.affectedcountries || []).map(c => c.countryname).filter(Boolean), track: pts, forecast: geo.fc.map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)]), zones: geo.zones,
       link: (p.url && p.url.report) || `https://www.gdacs.org/report.aspx?eventid=${eid}&episodeid=${epi}&eventtype=TC` };
   }
+  // the Australian region, as on the server: the equator to 45°S, 85°E to 170°E
+  const tcRegion = (lat, lon, m = 0) => lat != null && lon != null && lat >= -45 - m && lat <= m && ((lon + 360) % 360) >= 85 - m && ((lon + 360) % 360) <= 170 + m;
   function cyclones() {
     return cached("cyclones", 1200e3, async () => {
       const now = Date.now(), day = t => new Date(t).toISOString().slice(0, 10);
@@ -847,7 +849,9 @@ const WXP = (() => {
       for (const f of (d && d.features) || []) {
         const p = f.properties || {}, to = tcTime(p.todate);
         if (String(p.iscurrent).toLowerCase() !== "true" && (to == null || now - to > 48 * 3600e3)) continue;
-        try { out.push(await tcStorm(f)); } catch { /* skip this one */ }
+        const [lon0, lat0] = (f.geometry && f.geometry.coordinates) || [];
+        if (!tcRegion(lat0, lon0, 15)) continue;              // far from Australia: skip without fetching its track
+        try { const s = await tcStorm(f); if (tcRegion(s.lat, s.lon) || (s.forecast || []).some(q => tcRegion(q[0], q[1]))) out.push(s); } catch { /* skip this one */ }
       }
       out.sort((a, b) => (b.current - a.current) || ((b.max_kmh || 0) - (a.max_kmh || 0)));
       return { storms: out, enabled: true, source: "GDACS", generated: new Date().toISOString() };

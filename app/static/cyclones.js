@@ -1,8 +1,8 @@
-/* Radarhound: tropical cyclones. Live positions, the track so far (coloured by strength), the forecast
-   track, and the 60 / 90 / 120 km/h wind swaths for every cyclone active anywhere, from GDACS (which
-   republishes JTWC, BoM and the other warning centres). A panel lists them nearest first with how far
-   away each is, where it's heading and how close the forecast brings it; BoM's own cyclone warnings sit
-   on top. Data: /api/cyclones (the server, or phone-server.js in phone mode). Globals from app.js. */
+/* Radarhound: tropical cyclones around Australia. Live positions, the track so far (coloured by strength),
+   the forecast track, and the 60 / 90 / 120 km/h wind swaths for every cyclone in the Australian region
+   (or forecast to enter it), from GDACS (which republishes JTWC, BoM and the other warning centres). A
+   panel lists them nearest first with how far away each is, where it's heading and how close the forecast
+   brings it; BoM's own cyclone warnings sit on top. Data: /api/cyclones (the server, or phone-server.js in phone mode). Globals from app.js. */
 "use strict";
 
 S.tc = { list: [], fetched: 0, loading: false, error: null };
@@ -17,7 +17,7 @@ function tcKm(lat, lon) {
   return [dlon * KM_PER_DEG * Math.cos(lat * Math.PI / 180), (lat - r.lat) * KM_PER_DEG];
 }
 const tcDist = (la1, lo1, la2, lo2) => { const dlo = ((lo2 - lo1 + 540) % 360) - 180; return Math.hypot((la2 - la1) * KM_PER_DEG, dlo * KM_PER_DEG * Math.cos((la1 + la2) / 2 * Math.PI / 180)); };
-function tcWide() { return !!(S.settings.cyclones && S.tc.list.some(s => s.current)); }
+function tcWide() { return !!(S.settings.cyclones && S.tc.list.some(s => s.current)); }      // zoom out further: the Coral Sea and Indian Ocean
 
 async function ensureCyclones(force = false) {
   if (!S.settings.cyclones || S.tc.loading || !S.cfg) return;
@@ -165,12 +165,12 @@ function renderCyclonePanel() {
   const panel = $("tcPanel");
   if (!panel) return;
   const bomTc = (S.heat && S.heat.warn || []).filter(w => /cyclone|tropical low/i.test(w.title));
-  const live = S.tc.list.filter(s => s.current), aus = S.tc.list.filter(tcAus), others = S.tc.list.filter(s => !tcAus(s));
+  const live = S.tc.list.filter(s => s.current), aus = S.tc.list;
   const show = S.settings.cyclones && (live.length || bomTc.length || S.settings.mode === "cyclones");
   panel.hidden = !show;
   const chip = $("tcChip");
   if (chip) {
-    const n = live.filter(tcAus).length;
+    const n = live.length;
     chip.hidden = !S.settings.cyclones || !(n || bomTc.length);
     chip.textContent = `🌀 ${n ? `${n} cyclone${n > 1 ? "s" : ""}` : "Cyclone warning"}`;
   }
@@ -179,9 +179,8 @@ function renderCyclonePanel() {
   if (bomTc.length) html.push(`<h3>BoM cyclone warnings</h3>` + bomTc.map(w => `<a class="warn-row severe" href="${/^https?:\/\//.test(w.link) ? esc(w.link) : "#"}" target="_blank" rel="noopener">${esc(w.title)}</a>`).join(""));
   const byDist = L => L.slice().sort((a, b) => (b.current - a.current) || (H ? tcDist(H.lat, H.lon, a.lat, a.lon) - tcDist(H.lat, H.lon, b.lat, b.lon) : 0));
   if (aus.length) html.push(`<h3>Australian region</h3>` + byDist(aus).map(s => tcCard(s, H)).join(""));
-  else html.push(`<p class="dim">${S.tc.error ? `Cyclone data didn't load: ${esc(S.tc.error)}.` : "No tropical cyclones in the Australian region right now."} The season runs November to April.</p>`);
-  if (others.length) html.push(`<details class="heat-more"${aus.length ? "" : " open"}><summary>Elsewhere in the world (${others.length})</summary>${byDist(others).map(s => tcCard(s, H)).join("")}</details>`);
-  html.push(`<p class="dim small">Positions, tracks and wind swaths from GDACS, which republishes JTWC, BoM and the other warning centres. Categories are on the Australian scale and approximate. Always follow the Bureau of Meteorology's official warnings.</p>`);
+  else html.push(`<p class="dim">${S.tc.error ? `Cyclone data didn't load: ${esc(S.tc.error)}.` : "No tropical cyclones around Australia right now."} The season runs November to April.</p>`);
+  html.push(`<p class="dim small">The Australian region: the equator to 45°S, 85°E to 170°E, plus any storm forecast to move into it. Positions, tracks and wind swaths from GDACS, which republishes JTWC, BoM and the other warning centres. Categories are on the Australian scale and approximate. Always follow the Bureau of Meteorology's official warnings.</p>`);
   $("tcBody").innerHTML = html.join("");
   $("tcBody").querySelectorAll(".tc-show").forEach(b => b.onclick = () => tcShow(S.tc.list.find(s => String(s.id) === b.dataset.id)));
 }

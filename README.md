@@ -15,8 +15,8 @@ Android app that connects to your server or runs the whole thing on the phone.
 Project page: https://reverendozmund.github.io/radarhound/
 
 > **New:** a [heat map](#heat-map) of every BoM station with what's hottest, who's in the heat and why, and
-> [tropical cyclone tracking](#tropical-cyclones) worldwide with tracks, forecast tracks, wind zones and
-> alerts. Try Modes → **Heat** or Modes → **Cyclone watch**.
+> [tropical cyclone tracking](#tropical-cyclones) around Australia with tracks, forecast tracks, wind zones
+> and alerts. Try Modes → **Heat** or Modes → **Cyclone watch**.
 
 ## Quick start
 
@@ -51,7 +51,7 @@ and `WARNINGS_FEED` (your state) in `docker-compose.yml`; see [Configure](#confi
 - **Heat:** a heat map from every BoM station across Australia (now, feels-like, today's high, overnight
   low, change since yesterday, dew point), with who's hottest, roughly how many people are in each heat
   band, and why, place by place
-- **Tropical cyclones:** every active cyclone worldwide (GDACS): track so far, forecast track, wind zones,
+- **Tropical cyclones:** every active cyclone around Australia (GDACS): track so far, forecast track, wind zones,
   distance and closest approach to home, BoM's cyclone warnings, and an alert when one heads your way
 - **Forecasts:** 30+ Windy-style map layers (wind particles, CAPE, SCP/STP, helicity, upper air, sea,
   air quality), model comparison, skew-T soundings, a rain-in-the-next-hour nowcast and BoM-style rain ranges
@@ -464,14 +464,15 @@ open (40 of the free 10,000 calls a day per refresh).
 ## Tropical cyclones
 
 On by default (Map tab, **Tropical cyclones**), or the **Cyclone watch** mode (infrared satellite on the
-all-Australia map). For every cyclone active anywhere, or in the last two days, Radarhound draws:
+all-Australia map). For every cyclone in the Australian region (the equator to 45°S, 85°E to 170°E, so the
+Timor, Arafura and Coral seas too), or forecast to move into it, active now or in the last two days,
+Radarhound draws:
 - the track so far, coloured by category (Australian scale: yellow 1, orange 2 and 3, red 4, magenta 5),
 - the forecast track (dashed),
 - the 60, 90 and 120 km/h wind zones (yellow, orange and red shading),
 - a cyclone symbol with its name, category and wind.
 
-The **Tropical cyclones** panel lists BoM's cyclone warnings first, then each storm in the Australian
-region (nearest first), and the rest of the world under "Elsewhere": category, winds, pressure,
+The **Tropical cyclones** panel lists BoM's cyclone warnings first, then each storm, nearest first: category, winds, pressure,
 movement, how far it is from home, how close the forecast track brings it and when, and whether its wind
 zones reach home. A 🌀 chip appears above the map while one is active near Australia.
 

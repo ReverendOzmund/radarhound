@@ -1677,7 +1677,7 @@ function pinchMove() {
   const [a, b] = [...touches.values()], p = pinch.p;
   const r = p.canvas.getBoundingClientRect(), d = dpr();
   usePane(p);
-  const v = S.view, maxHalf = isNational() ? (typeof tcWide === "function" && tcWide() ? 5500 : 3000) : S.settings.view === "radar" ? 700 : 2800;
+  const v = S.view, maxHalf = isNational() ? (typeof tcWide === "function" && tcWide() ? 4200 : 3000) : S.settings.view === "radar" ? 700 : 2800;
   const minScale = Math.min(canvas.width, canvas.height) / (2 * maxHalf);
   v.scale = Math.min(60 * d, Math.max(minScale, pinch.scale * Math.hypot(a.x - b.x, a.y - b.y) / pinch.dist));
   const mx = ((a.x + b.x) / 2 - r.left) * d, my = ((a.y + b.y) / 2 - r.top) * d;
@@ -1753,7 +1753,7 @@ for (const p of PANES) {
 function zoomAt(sx, sy, factor) {
   const [kx, ky] = screenToKm(sx, sy);
   const v = S.view;
-  const maxHalf = isNational() ? (typeof tcWide === "function" && tcWide() ? 5500 : 3000) : S.settings.view === "sat" || S.settings.view === "both" ? 2800 : S.settings.view === "fc" ? 1600 : 700;
+  const maxHalf = isNational() ? (typeof tcWide === "function" && tcWide() ? 4200 : 3000) : S.settings.view === "sat" || S.settings.view === "both" ? 2800 : S.settings.view === "fc" ? 1600 : 700;
   const minScale = Math.min(canvas.width, canvas.height) / (2 * maxHalf);
   v.scale = Math.min(60 * dpr(), Math.max(minScale, v.scale * factor));
   v.cx = kx - (sx - canvas.width / 2) / v.scale;

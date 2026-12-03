@@ -115,7 +115,7 @@ STATIC = Path(__file__).parent / "static"
 # heat map: each station's temperature over the last 30 hours (for "change since yesterday")
 HEAT_HISTORY = os.getenv("HEAT_HISTORY", "on").lower() not in ("0", "off", "false", "no")
 HEAT_HIST = heat.History(DATA / "heat_history.json")
-# tropical cyclones (GDACS, worldwide): set CYCLONES=off to stop fetching them
+# tropical cyclones around Australia (GDACS): set CYCLONES=off to stop fetching them
 CYCLONES = os.getenv("CYCLONES", "on").lower() not in ("0", "off", "false", "no")
 CYCLONE_ALERT_KM = float(os.getenv("CYCLONE_ALERT_KM", "600"))     # a cyclone this close (or forecast within half of it) alerts
 UA = {"User-Agent": "Mozilla/5.0 (compatible; Radarhound personal dashboard)"}
@@ -1540,7 +1540,7 @@ async def cyclone_list():
 
 @app.get("/api/cyclones")
 async def get_cyclones():
-    """Tropical cyclones active now (or in the last two days) anywhere in the world, from GDACS."""
+    """Tropical cyclones active now (or in the last two days) in the Australian region, from GDACS."""
     if not CYCLONES:
         return {"storms": [], "enabled": False}
     try:

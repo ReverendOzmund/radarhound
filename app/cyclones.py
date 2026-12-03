@@ -1,7 +1,9 @@
-"""Tropical cyclones, worldwide, from GDACS (the UN / EU Global Disaster Alert and Coordination System).
+"""Tropical cyclones around Australia, from GDACS (the UN / EU Global Disaster Alert and Coordination System).
 
-GDACS republishes every warning centre's advisories (JTWC, BoM, Fiji, Réunion, NHC, JMA...) as open
-JSON with no key. For each storm active in the last two days we fetch:
+GDACS republishes every warning centre's advisories (JTWC, BoM, Fiji, Réunion...) as open JSON with no
+key. Only the Australian region counts: the equator to 45°S, 85°E to 170°E (the Timor, Arafura and Coral
+seas included); a storm outside it still counts if its forecast track brings it in. For each storm active
+in the last two days we fetch:
   * the event list entry (name, latest position, strongest wind, alert colour),
   * its geometry (observed and forecast track lines, and the 60 / 90 / 120 km/h wind swaths),
   * its advisory timeline (each advisory's time, position, wind and pressure).
@@ -22,6 +24,19 @@ log = logging.getLogger("radarhound.cyclones")
 
 API = "https://www.gdacs.org/gdacsapi/api"
 ONE_MIN_SOURCES = {"JTWC", "NOAA", "NHC", "CPHC"}
+REGION = (-45.0, 0.0, 85.0, 170.0)          # lat min, lat max, lon min, lon max: the Australian region
+
+
+def in_region(lat, lon, margin=0.0):
+    if lat is None or lon is None:
+        return False
+    lo = (lon + 360) % 360
+    return REGION[0] - margin <= lat <= REGION[1] + margin and REGION[2] - margin <= lo <= REGION[3] + margin
+
+
+def near_australia(s):
+    """The storm is in the region now, or its forecast track enters it."""
+    return in_region(s.get("lat"), s.get("lon")) or any(in_region(p[0], p[1]) for p in s.get("forecast") or [])
 _geo: dict = {}          # (eventid, episodeid) -> parsed geometry
 _tl: dict = {}           # (eventid, episodeid) -> parsed timeline
 
@@ -260,9 +275,14 @@ async def storms(client: httpx.AsyncClient, days_back=14, keep_ended_h=48):
         to = _parse_time(p.get("todate"))
         if not current and (to is None or now - to > timedelta(hours=keep_ended_h)):
             continue
+        lon_c, lat_c = ((f.get("geometry") or {}).get("coordinates") or [None, None])[:2]
+        if not in_region(lat_c, lon_c, margin=15):       # far away (Atlantic, Japan...): don't even fetch its track
+            continue
         live.add((eid, epi))
         try:
-            out.append(await storm(client, f))
+            s = await storm(client, f)
+            if near_australia(s):
+                out.append(s)
         except Exception as e:
             log.warning("GDACS storm %s failed: %s", eid, e)
     for cache in (_geo, _tl):              # forget advisories that are no longer listed
