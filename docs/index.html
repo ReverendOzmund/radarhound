@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Radarhound: a self-hosted radar and storm workstation for Australia</title>
-<meta name="description" content="Live BoM radar and Doppler, raw volumes, Himawari satellite, lightning, Windy-style forecasts, storm tracking and NWS-style alerts. Self-hosted, free data, Android app.">
+<meta name="description" content="Live BoM radar and Doppler, raw volumes, Himawari satellite, lightning, Windy-style forecasts, a national heat map, tropical cyclone tracking, storm tracking and NWS-style alerts. Self-hosted, free data, Android app.">
 <meta property="og:title" content="Radarhound">
 <meta property="og:description" content="A RadarScope + Windy style weather workstation for Australia that you run yourself.">
 <meta property="og:image" content="img/satellite.jpg">
@@ -58,23 +58,36 @@
   table { width: 100%; border-collapse: collapse; font-size: 15px; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--dim); font-weight: 500; }
+  .new { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .new .card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .new .card img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
+  .new .card .body { padding: 18px 20px 20px; }
+  .new .card h3 { font-size: 22px; }
+  .new .card ul { margin: 10px 0 0; padding-left: 18px; color: var(--dim); font-size: 15px; }
+  .new .card li { margin: 4px 0; }
+  .new .card li b { color: var(--text); font-weight: 600; }
+  .badge { display: inline-block; background: var(--amber); color: var(--bg); font: 700 12px "Barlow Semi Condensed", sans-serif; letter-spacing: .08em;
+    text-transform: uppercase; padding: 3px 9px; border-radius: 6px; margin-right: 8px; vertical-align: 3px; }
+  .hero .newline { display: inline-block; margin: 0 0 18px; color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px 5px 6px; font-size: 15px; }
+  .hero .newline:hover { border-color: var(--amber); }
   footer { margin-top: 64px; padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
-  @media (max-width: 820px) { nav a:not(.gh) { display: none; } .two, .split { grid-template-columns: 1fr; } .hero { padding-top: 38px; } }
+  @media (max-width: 820px) { nav a:not(.gh) { display: none; } .two, .split, .new { grid-template-columns: 1fr; } .hero { padding-top: 38px; } }
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#"><img src="img/logo.svg" alt="" width="34" height="34">Radarhound</a>
-  <nav><a href="#features">Features</a><a href="#modes">Server or phone</a><a href="#install">Install</a><a href="#data">Data</a>
+  <nav><a href="#new">What's new</a><a href="#features">Features</a><a href="#modes">Server or phone</a><a href="#install">Install</a><a href="#data">Data</a>
     <a class="gh" href="https://github.com/ReverendOzmund/radarhound">GitHub</a></nav>
 </div></header>
 
 <main class="wrap">
   <div class="hero">
+    <a class="newline" href="#new"><span class="badge">New</span>Heat map with who and why, and tropical cyclone tracking</a>
     <h1>Storm-chaser radar for Australia,<br><em>on your own server.</em></h1>
     <p class="lead">Live BoM radar and Doppler, every radar stitched into one map, raw dual-pol volumes, Himawari satellite,
-      live lightning, Windy-style forecast maps, storm tracking, supercell and tornado tools, and its own NWS-style warnings
-      read out loud. Free data, no API keys, one Docker container, plus an Android app.</p>
+      live lightning, Windy-style forecast maps, a national heat map, tropical cyclone tracking, storm tracking, supercell and
+      tornado tools, and its own NWS-style warnings read out loud. Free data, no API keys, one Docker container, plus an Android app.</p>
     <div class="cta">
       <a class="btn primary" href="#install">Get started</a>
       <a class="btn ghost" href="https://github.com/ReverendOzmund/radarhound/releases">Download the Android app</a>
@@ -82,6 +95,35 @@
     <figure class="shot"><img src="img/satellite.jpg" alt="Radarhound showing the national view with Himawari infrared, a rain-in-the-next-hour card and storm threat ratings" width="1600" height="978"></figure>
     <p class="caption">The national view with Himawari infrared, the rain-in-the-next-hour card and storm threat ratings.</p>
   </div>
+
+  <section id="new">
+    <h2>New: heat and cyclones</h2>
+    <p class="sub">Two new layers, each with its own panel and a one-click mode (Modes → Heat, Modes → Cyclone watch). Both work in the phone app's
+      server mode and phone mode.</p>
+    <div class="new">
+      <div class="card"><img src="img/heat.jpg" alt="Radarhound's heat map across Australia from BoM stations, with the Heat across Australia panel listing the hottest places, people in each heat band and reasons" width="1600" height="978" loading="lazy">
+        <div class="body"><span class="k">Heat map</span><h3>What's hot, who's in it, and why</h3>
+          <p>Every BoM station across Australia blended into one heat map over land, with the hottest and coldest marked.</p>
+          <ul>
+            <li><b>Six views:</b> temperature now, feels like, today's high, overnight low, change since yesterday, dew point.</li>
+            <li><b>What:</b> hottest and coldest places, stations at 40°+ and 35–40°, and how home compares with yesterday.</li>
+            <li><b>Who:</b> roughly how many people are in each heat band, from town populations.</li>
+            <li><b>Why:</b> place by place, in plain English: hot air carried in from upwind or a sea breeze, how hot the air is
+              1.5 km up, cloud, humidity, and a cool change (or more heat) on the way.</li>
+            <li>BoM heatwave warnings and Radarhound's extreme heat watches alongside.</li>
+          </ul></div></div>
+      <div class="card"><img src="img/cyclones.jpg" alt="Tropical Cyclone Xavier's track coloured by category with its 60, 90 and 120 km/h wind zones, beside the Tropical cyclones panel" width="1600" height="978" loading="lazy">
+        <div class="body"><span class="k">Tropical cyclones</span><h3>Every cyclone, worldwide</h3>
+          <p>Live from GDACS, which republishes JTWC, BoM and the other warning centres. Shown: Xavier's real November 2026 track.</p>
+          <ul>
+            <li><b>On the map:</b> the track so far coloured by category, the forecast track, and the 60, 90 and 120 km/h wind zones.</li>
+            <li><b>Panel:</b> category, winds, pressure and movement, how far it is from home, and how close the forecast brings it.</li>
+            <li><b>Alerts:</b> tone and voice when a cyclone comes within 600 km, again if its track or gales are forecast to reach you,
+              plus BoM's own cyclone warnings.</li>
+            <li><b>Cyclone watch mode:</b> infrared satellite with the tracks on top.</li>
+          </ul></div></div>
+    </div>
+  </section>
 
   <section id="features">
     <h2>Nerdy underneath, friendly on top</h2>
@@ -94,6 +136,8 @@
       <div class="card"><span class="k">Satellite</span><h3>Himawari, decoded</h3><p>Raw infrared with real cloud-top temperatures, water vapour, GeoColor, day cloud phase, night microphysics, dust and air mass.</p></div>
       <div class="card"><span class="k">Lightning</span><h3>Live strikes and thunder rings</h3><p>Community lightning with rings that travel at the speed of sound, strike density and "lightning within 15 km" alerts.</p></div>
       <div class="card"><span class="k">Forecasts</span><h3>Windy-style maps</h3><p>30+ layers with wind particles, CAPE, shear, upper air, sea and air quality, model comparison and skew-T soundings.</p></div>
+      <div class="card"><span class="k">Heat</span><h3>Heat map with who and why</h3><p>Every BoM station as one map: now, feels like, today's high, overnight low, change since yesterday. Hottest places, people in each heat band, and the reasons.</p></div>
+      <div class="card"><span class="k">Cyclones</span><h3>Tropical cyclone tracking</h3><p>Every active cyclone worldwide: track, forecast, wind zones, distance and closest approach to home, and an alert when one heads your way.</p></div>
       <div class="card"><span class="k">Everyday</span><h3>Rain in the next hour</h3><p>A radar nowcast in plain words with minute bars, BoM-style rain ranges for the week, and a spoken morning summary.</p></div>
       <div class="card"><span class="k">Fast paths</span><h3>Search everything</h3><p>Ctrl+K for layers, radars, modes and places, an Explain button for every product, share links, favourites and a kiosk view.</p></div>
     </div>
@@ -109,7 +153,7 @@
           <ul><li>48-hour history and raw volumes</li><li>Raw Himawari bands</li><li>Alerts from the server, even with the app closed</li><li>Works away from home with Tailscale</li></ul></div>
         <div class="card"><span class="k">Phone mode</span><h3>No server at all</h3>
           <p>The same Radarhound page runs inside the app and fetches its own data.</p>
-          <ul><li>Live radar, Doppler and the national mosaic</li><li>Radarhound's warnings, storm cells and nowcast</li><li>Lightning, forecasts, satellite</li><li>BoM and lightning alerts with the app closed</li></ul></div>
+          <ul><li>Live radar, Doppler and the national mosaic</li><li>Radarhound's warnings, storm cells and nowcast</li><li>Lightning, forecasts, satellite, heat map, cyclones</li><li>BoM and lightning alerts with the app closed</li></ul></div>
       </div>
       <figure style="margin:0"><img src="img/app-start.jpg" alt="The Radarhound Android app start screen, choosing between your server and running on the phone" width="600" height="1298"></figure>
     </div>
@@ -143,8 +187,9 @@ docker compose up -d --build</pre></li>
       <tr><td><a href="https://www.bom.gov.au/copyright">Bureau of Meteorology</a></td><td>Radar, warnings, observations, radar archive. Personal use; don't serve it to others.</td></tr>
       <tr><td><a href="https://www.blitzortung.org">Blitzortung.org</a> / <a href="https://www.lightningmaps.org">LightningMaps</a></td><td>Lightning. Private, non-commercial use.</td></tr>
       <tr><td><a href="https://open-meteo.com">Open-Meteo</a></td><td>Forecasts and forecast maps. Non-commercial free tier, CC BY 4.0.</td></tr>
+      <tr><td><a href="https://www.gdacs.org">GDACS</a></td><td>Tropical cyclone positions, tracks, forecasts and wind zones (from JTWC, BoM and other warning centres).</td></tr>
       <tr><td>NOAA, NASA GIBS and FIRMS, CIRA SLIDER</td><td>Satellite and fire hotspots.</td></tr>
-      <tr><td>Aviation Weather Center, University of Wyoming, OpenStreetMap, GeoNames, Natural Earth</td><td>Airport reports, soundings, address search, towns, borders.</td></tr>
+      <tr><td>Aviation Weather Center, University of Wyoming, OpenStreetMap, GeoNames, Natural Earth</td><td>Airport reports, soundings, address search, towns and populations, borders.</td></tr>
     </table>
     <p class="caption">Full list and terms: <a href="https://github.com/ReverendOzmund/radarhound/blob/main/NOTICE.md">NOTICE.md</a>. Screenshots show NOAA Himawari and NASA imagery.</p>
   </section>

@@ -14,6 +14,10 @@ Android app that connects to your server or runs the whole thing on the phone.
 
 Project page: https://reverendozmund.github.io/radarhound/
 
+> **New:** a [heat map](#heat-map) of every BoM station with what's hottest, who's in the heat and why, and
+> [tropical cyclone tracking](#tropical-cyclones) worldwide with tracks, forecast tracks, wind zones and
+> alerts. Try Modes → **Heat** or Modes → **Cyclone watch**.
+
 ## Quick start
 
 You need [Docker](https://docs.docker.com/get-docker/) (Docker Desktop on Windows or macOS).
