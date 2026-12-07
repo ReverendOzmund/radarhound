@@ -183,6 +183,7 @@ const S = {
     motion: { dir: 60, spd: 40 }, cells: false, cellThr: 6, ltgAlertKm: 0,
     fcLayer: "wind", fcModel: "best", fcLevel: 500, fcIso: "none", ltgDensity: false, fcParticles: true, fcIsobars: false, stations: false, roads: false, fires: false, reports: true, contour: "none", rotDet: true, couplets: true, envOverlay: "none", wxw: true, watches: true, mode: null, gpu: true, seamless: true, alerts: "near", alertVoice: true, alertBom: true, alertNear: 50, townLabels: "bom", mosaic: false,
     heat: false, heatVar: "t", heatOpacity: 70, heatLabels: true, cyclones: true, alertTc: true,
+    bounds: false, briefing: false, mesonet: false, brTarget: null,
   }, store.get("settings", {})),
 };
 const save = () => store.set("settings", S.settings);
@@ -1298,6 +1299,7 @@ function drawPane(p) {
   ctx.globalAlpha = 1;
   drawContours();
   drawEnvOverlay();
+  if (typeof drawBoundaries === "function") drawBoundaries();
 
   // BoM's bitmap rings and town labels turn into big blocks when magnified: swap to sharp vector versions
   const magnified = L && (2 * L.km / 512) * S.view.scale > 1.35 * dpr();      // BoM bitmaps go blurry/blocky past ~1.35x
@@ -1314,6 +1316,7 @@ function drawPane(p) {
   drawReports();
   if (typeof drawHeatLabels === "function") drawHeatLabels();
   if (typeof drawCyclones === "function") drawCyclones();
+  if (typeof drawTarget === "function") drawTarget();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawWxWarnings();
   if (cellsOn()) drawCells();
@@ -1440,6 +1443,8 @@ function onTimeChanged() {
   ensureFires();
   if (typeof ensureHeat === "function") ensureHeat();
   if (typeof ensureCyclones === "function") ensureCyclones();
+  if (typeof renderBriefing === "function") renderBriefing(false);
+  if (typeof ensureMesonet === "function") ensureMesonet();
   ensureRotation();
   ensureSat();
   ensureLightning();
@@ -1624,7 +1629,7 @@ function renderLegend() {
   } else if (S.settings.view === "fc") {
     const L = FC_LAYERS[S.settings.fcLayer], st = L.sc.stops, lo = st[0][0], hi = st[st.length - 1][0];
     colors = Array.from({ length: 32 }, (_, i) => { const c = L.sc(lo + (hi - lo) * i / 31) || [20, 30, 36]; return `rgb(${c.join(",")})`; });
-    labels = [`${lo}`, L.unit, `${hi}`];
+    labels = L.legend || [`${lo}`, L.unit, `${hi}`];
   } else if (S.settings.view === "sat") {
     colors = []; labels = [];
   } else if (S.mode === "raw" && MOMENTS[S.raw.sweep?.moment]?.cat) {

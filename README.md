@@ -16,6 +16,7 @@ Project page: https://reverendozmund.github.io/radarhound/
 
 **Contents:** [Quick start](#quick-start) · [What's new](#whats-new) · [Updating](#updating) ·
 [What's in it](#whats-in-it) · [Phone app](#phone-app-and-pc) · [Configure](#configure) ·
+[Chase briefing](#chase-briefing) · [Mobile mesonet](#mobile-mesonet) ·
 [Heat map](#heat-map) · [Tropical cyclones](#tropical-cyclones) · [Modes](#modes) ·
 [Radarhound warnings](#radarhound-warnings-automated-unofficial) · [Data and terms](NOTICE.md)
 
@@ -44,7 +45,18 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
 
 ## What's new
 
-**December 2026**
+**December 2026: chase tools** (from the forecast desk and car instruments in Supercell Chaser)
+- **Chase briefing:** a thunderstorm outlook drawn like the Bureau's map, a written discussion (where and
+  when storms fire, storm type and motion, hazards, boundaries, home), a suggested target, and target
+  picking with drive time, the ingredients there and its sounding. Modes → **Chase day**. [More](#chase-briefing)
+- **Boundaries:** drylines, troughs, changes and the low-level jet on the radar and forecast maps.
+- **Mesoanalysis:** one-tap CAPE, CIN, SRH, STP, SCP, shear, dew point and outlook in Forecast view.
+  Modes → **Mesoanalysis**.
+- **Mobile mesonet:** the BoM stations nearest you while you chase, with trends, cloud base, 24-hour
+  charts and callouts (pressure falling quickly, wind change, outflow, dryline passing). [More](#mobile-mesonet)
+- Android app 2.4.0 has all of it in phone mode.
+
+**Earlier in December 2026**
 - **Heat map:** every BoM station across Australia as one heat map (now, feels like, today's high,
   overnight low, change since yesterday, dew point), with the hottest places, roughly how many people are
   in each heat band, and plain-English reasons place by place. Modes → **Heat**. [More](#heat-map)
@@ -52,7 +64,7 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
   zones, distance and closest approach to home, BoM's cyclone warnings, and a "Cyclones nearby" alert.
   Modes → **Cyclone watch**. [More](#tropical-cyclones)
 - Both are on the web page and in the app's server mode as soon as you [update](#updating) the server.
-- **Android app 2.3.0** brings them to phone mode too (plus Log sighting and dust devil potential, which
+- **Android app 2.3.0** brought them to phone mode too (plus Log sighting and dust devil potential, which
   phone mode didn't have yet). Get it from your server (`http://<server-ip>:8686/app`) or
   [Releases](https://github.com/ReverendOzmund/radarhound/releases/latest).
   **One-off:** 2.3.0 is signed with a new key, so Android won't install it over an older Radarhound app.
@@ -463,8 +475,55 @@ up with radar and towns even thousands of kilometres from the centre.
 "Modes" on the toolbar sets everything for one job in a click: Storm watch, National overview,
 Rotation hunt, Tornado and debris, Hail, Supercell environment, Wind shear, Instability (CAPE),
 Jet stream, Synoptic chart, Satellite and lightning, Fire weather, Smoke and air, Heavy rain and
-flooding, Surf and sea, Heat, Cyclone watch. "Save current setup" stores your own. In Forecast view, each extra pane can
+flooding, Surf and sea, Chase day, Mesoanalysis, Heat, Cyclone watch. "Save current setup" stores your own. In Forecast view, each extra pane can
 show another model or another layer (e.g. SCP | STP | shear | helicity).
+
+## Chase briefing
+
+📋 **Briefing** above the map (or Modes → **Chase day**, which also puts the outlook and the boundaries on
+the forecast map). Pick Today, Tomorrow or the day after. It covers the map you are on: one radar's
+area, or the whole country on Australia (all radars).
+
+- **Thunderstorm outlook:** a forecast layer in the Bureau's tiers: dark green thunderstorms possible,
+  light green likely, yellow severe thunderstorms possible, red severe likely, magenta dangerous storms
+  possible. Each grid point and hour is rated from the model's CAPE, cap (CIN), lifted index, rain,
+  0–6 km shear, helicity, STP and SCP, and the map shows the worst of the day.
+- **Discussion:** where the worst storms are expected (named by the nearest towns), when they should
+  start and peak, the ingredients there (CAPE, shear, helicity, cloud base, dew points, a cap), the
+  storm type (pulse storms to supercells; left-movers in the south), which way they move, the hazards
+  in the Bureau's words (large or giant hail, damaging winds or dry microbursts, heavy rain, a
+  tornado on the worst days), the boundaries on the map, what home gets, and a **suggested target**:
+  the best spot not too far from you, with the drive time and when to be there.
+- **Pick target:** tap it, then the map. The card shows the distance and drive from home (or from you
+  when Me is on), the tier there, when storms start and the best hour, CAPE and cap, shear, helicity,
+  cloud base, STP and SCP, storm motion and hazards. **Sounding here** opens the skew-T for the target.
+- **Boundaries** (Map tab, or the briefing): a brown scalloped line is a dryline (dew point 12 °C where
+  it changes 3 °C or more per 100 km), orange dashes a trough and blue dashes a change (where the wind
+  swings with the air converging; a change also cools), and arrows the low-level jet (850 hPa winds of
+  35 knots or more). Storms tend to fire along these lines first.
+- **Mesoanalysis bar** (Forecast view, under the layer menu): one tap for CAPE, CIN, SRH, STP, SCP,
+  shear, dew point or the outlook, and **Now** to jump back to the current hour.
+
+It is Radarhound's reading of one model on a 100 km grid (200 km nationally), not a Bureau forecast:
+check the Bureau's thunderstorm forecast and warnings too. To stay inside Open-Meteo's free limit of
+600 grid points a minute, the briefing loads the two grids it needs first and the lifted-index and
+850 hPa grids a minute later.
+
+## Mobile mesonet
+
+Map tab, **Mobile mesonet**. The three BoM stations nearest you (your phone's position when **Me** is on,
+else a pinned point, else home), stations that reported in the last 3 hours first. For the nearest:
+temperature, dew point and pressure with how much each moved in the last hour and three hours, wind and
+gust, cloud base (125 m per degree between temperature and dew point), rain since 9 am, and 24-hour
+charts. The other two get a one-line summary. It refetches every 5 minutes, or when you have moved 5 km.
+
+Callouts, like a chase partner reading the instruments:
+- pressure falling quickly (3 hPa in 3 hours) or fast (1.5 hPa in an hour),
+- a pressure jump with cooling: a storm's gust front went through,
+- the temperature crashing (5° or more within 90 minutes): outflow or a change,
+- a wind change (90° or more within the hour), and whether it cooled,
+- moisture surging in, or drying out fast (a dryline or trough going by),
+- strong and damaging gusts, and heavy rain (10 mm in 30 minutes).
 
 ## Heat map
 

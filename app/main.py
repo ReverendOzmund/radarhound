@@ -837,47 +837,69 @@ async def obs_from_state(st: str, prod: str, wmo: str):
     raise RuntimeError(f"station {wmo} not in {state_prod}")
 
 
+async def station_history(st: str):
+    """One station's last 72 hours ("IDW60801.94608"): BoM's per-station JSON from the website, or, when only the
+    FTP feed is used or the website fails, the history Radarhound has built itself from the state file."""
+    prod, wmo = st.split(".", 1)
+    try:
+        if RADAR_SOURCE == "ftp":
+            raise RuntimeError("FTP only")
+        async def fetch():
+            r = await app.state.http.get(f"{BOM}/fwo/{prod}/{prod}.{wmo}.json")
+            r.raise_for_status()
+            return r.json()["observations"]["data"]
+        rows = await cached(f"obsjson|{st}", 300, fetch)
+    except Exception as e:
+        try:
+            return await obs_from_state(st, prod, wmo)
+        except Exception as e2:
+            return {"id": st, "error": f"{e}; FTP: {e2}"}
+    hist = []
+    for x in reversed(rows):
+        t = x.get("aifstime_utc")
+        if not t:
+            continue
+        hist.append({
+            "t": datetime.strptime(t, "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc).isoformat(),
+            "temp": _num(x.get("air_temp")), "app": _num(x.get("apparent_t")),
+            "dew": _num(x.get("dewpt")), "rh": _num(x.get("rel_hum")),
+            "press": _num(x.get("press_msl")), "wind": _num(x.get("wind_spd_kmh")),
+            "gust": _num(x.get("gust_kmh")), "dir": x.get("wind_dir"),
+            "rain": _num(x.get("rain_trace")),
+        })
+    latest = rows[0] if rows else {}
+    return {"id": st, "name": latest.get("name"), "lat": latest.get("lat"), "lon": latest.get("lon"),
+            "latest": hist[-1] if hist else None, "history": hist}
+
+
 @app.get("/api/obs")
 async def get_obs():
     async def load():
-        result = []
-        for st in STATIONS:
-            prod, wmo = st.split(".", 1)
-            try:
-                if RADAR_SOURCE == "ftp":
-                    raise RuntimeError("FTP only")
-                r = await app.state.http.get(f"{BOM}/fwo/{prod}/{prod}.{wmo}.json")
-                r.raise_for_status()
-                rows = r.json()["observations"]["data"]
-            except Exception as e:
-                # the per-station JSON is website-only: use the state observations file from the FTP feed
-                # and build the history from what Radarhound has seen itself
-                try:
-                    result.append(await obs_from_state(st, prod, wmo))
-                except Exception as e2:
-                    result.append({"id": st, "error": f"{e}; FTP: {e2}"})
-                continue
-            hist = []
-            for x in reversed(rows):
-                t = x.get("aifstime_utc")
-                if not t:
-                    continue
-                hist.append({
-                    "t": datetime.strptime(t, "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc).isoformat(),
-                    "temp": _num(x.get("air_temp")), "app": _num(x.get("apparent_t")),
-                    "dew": _num(x.get("dewpt")), "rh": _num(x.get("rel_hum")),
-                    "press": _num(x.get("press_msl")), "wind": _num(x.get("wind_spd_kmh")),
-                    "gust": _num(x.get("gust_kmh")), "dir": x.get("wind_dir"),
-                    "rain": _num(x.get("rain_trace")),
-                })
-            latest = rows[0] if rows else {}
-            result.append({
-                "id": st, "name": latest.get("name"),
-                "lat": latest.get("lat"), "lon": latest.get("lon"),
-                "latest": hist[-1] if hist else None, "history": hist,
-            })
-        return result
+        return [await station_history(st) for st in STATIONS]
     return await cached("obs", 300, load)
+
+
+@app.get("/api/mesonet")
+async def get_mesonet(lat: float, lon: float, n: int = 3):
+    """The mobile mesonet: the BoM stations nearest a point (you, a pin or home), each with its 72-hour
+    history, nearest first. The page works out the trends and the callouts."""
+    stations = (await get_obsmap("national"))["stations"]
+    n = max(1, min(n, 5))
+    near = sorted((s for s in stations if s.get("wmo") and s.get("st")),
+                  key=lambda s: cyclones.km(lat, lon, s["lat"], s["lon"]))[:n + 3]
+    out = []
+    for s in near:
+        h = await station_history(f"ID{s['st']}60801.{s['wmo']}")
+        h.update(name=h.get("name") or s["name"], lat=s["lat"], lon=s["lon"], km=round(cyclones.km(lat, lon, s["lat"], s["lon"]), 1))
+        out.append(h)
+    # some stations only report a few times a day: the ones with a reading in the last 3 hours come first
+    def fresh(h):
+        try:
+            return (datetime.now(timezone.utc) - datetime.fromisoformat(h["latest"]["t"])).total_seconds() < 3 * 3600
+        except (KeyError, TypeError, ValueError):
+            return False
+    out.sort(key=lambda h: (not fresh(h), h["km"]))
+    return {"lat": lat, "lon": lon, "stations": out[:n], "generated": datetime.now(timezone.utc).isoformat()}
 
 
 async def get_retry(url, params, tries=3):

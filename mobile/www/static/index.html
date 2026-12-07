@@ -15,7 +15,7 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="theme-color" content="#0f1a20">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/style.css?v=23">
+<link rel="stylesheet" href="/static/style.css?v=24">
 </head>
 <body>
 <header class="top">
@@ -45,6 +45,7 @@
         <button id="rulerChip" class="chip" aria-pressed="false" title="Ruler: drag on the map (or hold Shift and drag)">📏 Ruler</button>
         <button id="cellsChip" class="chip" aria-pressed="false" title="Storm cell tracking (C)">⛈ Cells</button>
         <button id="meChip" class="chip" aria-pressed="false" title="Show where you are (needs https or localhost)">◎ Me</button>
+        <button id="briefBtn" class="chip" title="Chase briefing: outlook, discussion and target">📋 Briefing</button>
         <button id="xsChip" class="chip pro" aria-pressed="false" title="Cross-section: drag a line on the map (raw volume, X)">✂ Section</button>
         <button id="explainChip" class="chip" title="What am I looking at? (I)">ⓘ Explain</button>
         <button id="helpChip" class="chip" title="Keyboard shortcuts (?)">?</button>
@@ -120,6 +121,7 @@
         <option value="none">None</option><option value="mslp">Pressure</option><option value="gph">Geopotential height</option><option value="temp">Temperature</option><option value="fzl">Freezing level</option>
       </select></label>
       <label class="check"><input type="checkbox" id="fcParticles"> Particles</label>
+      <div class="meso-chips" id="mesoChips" aria-label="Mesoanalysis quick layers"></div>
       <span class="vol-status">Open-Meteo, 100 km grid, next 48 hours. Use 2 or 4 panes to compare models.</span>
     </div>
 
@@ -173,6 +175,8 @@
         <label>Heat opacity <input type="range" id="heatOpacity" min="20" max="100" value="70"></label>
         <label class="check" data-tip="Each station's number on the heat map (the hottest and coldest are always marked)"><input type="checkbox" id="heatLabels" checked> Heat numbers</label>
         <label class="check" data-tip="Tropical cyclones around Australia: track so far, forecast track and 60/90/120 km/h wind zones (GDACS)"><input type="checkbox" id="lyrCyclones" checked> Tropical cyclones</label>
+        <label class="check" data-tip="Drylines (brown, scalloped), troughs (orange dashes) and changes (blue dashes) worked out from the forecast model, and the low-level jet (arrows at 850 hPa, 35 kt and up)"><input type="checkbox" id="lyrBounds"> Boundaries</label>
+        <label class="check" data-tip="The nearest BoM stations to you (or home): readings, trends, cloud base and callouts such as pressure falling quickly or a wind change"><input type="checkbox" id="lyrMesonet"> Mobile mesonet</label>
         <label class="check" data-tip="What you've logged with Log sighting: dust devils, funnels, hail, wind damage. Shown for 24 hours after each one"><input type="checkbox" id="lyrReports" checked> Sightings</label>
         <button class="tbtn" id="sightLogBtn" type="button" title="Every sighting you've logged, with the forecast environment and radar at the time">Sightings log</button>
       </div>
@@ -269,6 +273,16 @@
       <div class="now-facts" id="nowFacts"></div>
       <button class="now-dd" id="nowDd" type="button" hidden title="Dust devil potential from the forecast model. Tap for the map layer"></button>
       <div class="now-actions"><button class="tbtn" id="briefBtn" type="button" title="Today's forecast, warnings and rain, read aloud">🔊 Read me today</button><span class="dim" id="briefText"></span></div>
+    </section>
+
+    <section class="panel" id="briefPanel" hidden>
+      <h2>Chase briefing <select id="brDay" class="spot-sel" aria-label="Which day"><option value="0">Today</option><option value="1">Tomorrow</option><option value="2">Day after</option></select><button class="link-btn" id="brClose">hide</button></h2>
+      <div id="brBody"></div>
+    </section>
+
+    <section class="panel" id="mesoPanel" hidden>
+      <h2>Mobile mesonet <button class="link-btn" id="mnRefresh" title="Fetch again now">refresh</button><button class="link-btn" id="mnClose">hide</button></h2>
+      <div id="mnBody"></div>
     </section>
 
     <section class="panel heat-panel" id="heatPanel" hidden>
@@ -467,25 +481,27 @@
   </div>
 </div>
 <script>if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
-<script src="/static/perf.js?v=23"></script>
-<script src="/static/algo.js?v=23"></script>
-<script src="/static/app.js?v=23"></script>
-<script src="/static/gl.js?v=23"></script>
-<script src="/static/seamless.js?v=23"></script>
-<script src="/static/cells.js?v=23"></script>
-<script src="/static/layers.js?v=23"></script>
-<script src="/static/supercell.js?v=23"></script>
-<script src="/static/alerts.js?v=23"></script>
-<script src="/static/ux.js?v=23"></script>
-<script src="/static/picker.js?v=23"></script>
-<script src="/static/modes.js?v=23"></script>
-<script src="/static/sounding.js?v=23"></script>
-<script src="/static/panels.js?v=23"></script>
-<script src="/static/dustdevil.js?v=23"></script>
-<script src="/static/sightings.js?v=23"></script>
-<script src="/static/heat.js?v=23"></script>
-<script src="/static/cyclones.js?v=23"></script>
-<script src="/static/icons.js?v=23"></script>
-<script src="/static/health.js?v=23"></script>
+<script src="/static/perf.js?v=24"></script>
+<script src="/static/algo.js?v=24"></script>
+<script src="/static/app.js?v=24"></script>
+<script src="/static/gl.js?v=24"></script>
+<script src="/static/seamless.js?v=24"></script>
+<script src="/static/cells.js?v=24"></script>
+<script src="/static/layers.js?v=24"></script>
+<script src="/static/supercell.js?v=24"></script>
+<script src="/static/alerts.js?v=24"></script>
+<script src="/static/ux.js?v=24"></script>
+<script src="/static/picker.js?v=24"></script>
+<script src="/static/modes.js?v=24"></script>
+<script src="/static/sounding.js?v=24"></script>
+<script src="/static/panels.js?v=24"></script>
+<script src="/static/dustdevil.js?v=24"></script>
+<script src="/static/sightings.js?v=24"></script>
+<script src="/static/heat.js?v=24"></script>
+<script src="/static/cyclones.js?v=24"></script>
+<script src="/static/briefing.js?v=24"></script>
+<script src="/static/mesonet.js?v=24"></script>
+<script src="/static/icons.js?v=24"></script>
+<script src="/static/health.js?v=24"></script>
 </body>
 </html>

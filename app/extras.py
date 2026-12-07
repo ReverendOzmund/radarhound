@@ -259,6 +259,8 @@ async def station_obs(client: httpx.AsyncClient, bom: str, product: str, get=Non
             # for the heat map: feels-like, humidity and today's extremes (max since 9 am, min since 6 pm)
             "app": _num(vals.get("apparent_temp")), "rh": _num(vals.get("rel-humidity")),
             "tmax": _num(vals.get("maximum_air_temperature")), "tmin": _num(vals.get("minimum_air_temperature")),
+            # for the mesonet: the station's id and state, which name its 72-hour history file (IDx60801.<wmo>.json)
+            "wmo": a.get("wmo-id"), "st": product[2] if len(product) > 2 else None,
         })
     return out
 

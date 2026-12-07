@@ -444,19 +444,33 @@ const WXP = (() => {
   async function obs() {
     const h = home(), st = STATE_OF(h.lat, h.lon);
     const list = (await stateObs(st).catch(() => [])).filter(s => s.wmo).sort((a, b) => dist(h.lat, h.lon, a.lat, a.lon) - dist(h.lat, h.lon, b.lat, b.lon)).slice(0, 3);
-    return Promise.all(list.map(async s => {
-      const id = `ID${st}60801.${s.wmo}`;
-      try {
-        const j = await cached(`obsjson|${id}`, 300e3, () => http(`${BOM}/fwo/ID${st}60801/${id}.json`, "json"));
-        const rows = j.observations.data, hist = [];
-        for (const x of [...rows].reverse()) {
-          const t = x.aifstime_utc; if (!t) continue;
-          hist.push({ t: new Date(Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8), +t.slice(8, 10), +t.slice(10, 12))).toISOString(),
-            temp: num(x.air_temp), app: num(x.apparent_t), dew: num(x.dewpt), rh: num(x.rel_hum), press: num(x.press_msl), wind: num(x.wind_spd_kmh), gust: num(x.gust_kmh), dir: x.wind_dir, rain: num(x.rain_trace) });
-        }
-        return { id, name: rows[0] ? rows[0].name : s.name, lat: s.lat, lon: s.lon, latest: hist[hist.length - 1] || null, history: hist };
-      } catch (e) { return { id, error: String(e.message || e) }; }
-    }));
+    return Promise.all(list.map(s => stationHistory(st, s)));
+  }
+  // one station's last 72 hours from BoM's per-station JSON (IDx60801.<wmo>.json)
+  async function stationHistory(st, s) {
+    const id = `ID${st}60801.${s.wmo}`;
+    try {
+      const j = await cached(`obsjson|${id}`, 300e3, () => http(`${BOM}/fwo/ID${st}60801/${id}.json`, "json"));
+      const rows = j.observations.data, hist = [];
+      for (const x of [...rows].reverse()) {
+        const t = x.aifstime_utc; if (!t) continue;
+        hist.push({ t: new Date(Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8), +t.slice(8, 10), +t.slice(10, 12))).toISOString(),
+          temp: num(x.air_temp), app: num(x.apparent_t), dew: num(x.dewpt), rh: num(x.rel_hum), press: num(x.press_msl), wind: num(x.wind_spd_kmh), gust: num(x.gust_kmh), dir: x.wind_dir, rain: num(x.rain_trace) });
+      }
+      return { id, name: rows[0] ? rows[0].name : s.name, lat: s.lat, lon: s.lon, latest: hist[hist.length - 1] || null, history: hist };
+    } catch (e) { return { id, name: s.name, lat: s.lat, lon: s.lon, error: String(e.message || e) }; }
+  }
+  // the mobile mesonet (as the server's /api/mesonet): the stations nearest a point, each with its history
+  async function mesonet(q) {
+    const lat = +q.get("lat"), lon = +q.get("lon"), n = Math.max(1, Math.min(+(q.get("n") || 3), 5));
+    if (!isFinite(lat) || !isFinite(lon)) throw httpError(400, "lat and lon needed");
+    const { stations } = await obsmap("national");
+    const near = stations.filter(s => s.wmo && s.state).sort((a, b) => dist(lat, lon, a.lat, a.lon) - dist(lat, lon, b.lat, b.lon)).slice(0, n + 3);
+    const out = await Promise.all(near.map(async s => ({ ...(await stationHistory(s.state, s)), name: s.name, lat: s.lat, lon: s.lon, km: Math.round(dist(lat, lon, s.lat, s.lon) * 10) / 10 })));
+    // some stations only report a few times a day: the ones with a reading in the last 3 hours come first
+    const fresh = h => !!(h.latest && Date.now() - Date.parse(h.latest.t) < 3 * 3600e3);
+    out.sort((a, b) => (fresh(b) - fresh(a)) || (a.km - b.km));
+    return { lat, lon, stations: out.slice(0, n), generated: new Date().toISOString() };
   }
   async function bomWarnings(st) {
     return cached(`warn|${st}`, 300e3, async () => {
@@ -918,6 +932,7 @@ const WXP = (() => {
       case "highways": return json({ lines: DATA.highways.lines || [] });
       case "fires": return json(await fires());
       case "heat": return json(await heat());
+      case "mesonet": return json(await mesonet(q));
       case "cyclones": return json(await cyclones());
       case "metar": return json(await metar());
       case "webcams": return json({ webcams: [], enabled: false });

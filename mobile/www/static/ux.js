@@ -391,6 +391,8 @@ function explain() {
     <p>${esc(e.what)}</p>${extra || `<p><b>How to read it:</b> ${esc(e.read)}</p>`}
     ${e.watch ? `<p><b>Look for:</b> ${esc(e.watch)}</p>` : ""}${e.note ? `<p class="dim">${esc(e.note)}</p>` : ""}
     ${S.settings.heat && S.settings.view !== "fc" ? `<p><b>Heat map:</b> the colours under the radar are BoM station readings blended between stations (shown over land only, faded where stations are far apart). ▲ marks the hottest station and ▼ the coldest. The Heat panel on the right says who's hottest, roughly how many people are in each heat band, and why.</p>` : ""}
+    ${S.settings.bounds ? `<p><b>Boundaries:</b> a brown scalloped line is a dryline (a sharp edge between moist and dry air), orange dashes a trough and blue dashes a change (the wind swings with the air converging, cooler behind a change), and the arrows the low-level jet (850 hPa winds of 35 knots or more; yellow, orange, red as it strengthens). Storms tend to fire along the lines first. All worked out from the forecast model, so they are a guide, not an analysis.</p>` : ""}
+    ${S.settings.view === "fc" && S.settings.fcLayer === "outlook" ? `<p><b>Thunderstorm outlook:</b> the worst Radarhound expects at each spot over the whole day of the forecast frame, in the Bureau's tiers: dark green storms possible, light green storms likely, yellow severe storms possible, red severe likely, magenta dangerous storms possible. From the model's CAPE, cap, lifted index, rain, shear, helicity, STP and SCP; check the Bureau's own thunderstorm forecast too.</p>` : ""}
     ${S.settings.cyclones && S.tc && S.tc.list.some(s => s.current) ? `<p><b>Cyclones:</b> the solid line is where a cyclone has been (coloured by category), the dashed line its forecast track, and the yellow, orange and red areas where winds of 60, 90 and 120 km/h are forecast.</p>` : ""}
     <p class="dim">Tap anywhere on the map for the value there and a forecast for that spot.</p>`;
   el.hidden = false;
@@ -480,7 +482,10 @@ function paletteItems() {
   add("Action", "Log a sighting (dust devil, funnel, hail…)", () => openSightingDialog());
   add("Action", "Sightings log", () => openSightings());
   tog("sightings", "lyrReports");
-  tog("heat map", "lyrHeat"); tog("tropical cyclones", "lyrCyclones");
+  tog("heat map", "lyrHeat"); tog("tropical cyclones", "lyrCyclones"); tog("boundaries (dryline, trough, low-level jet)", "lyrBounds"); tog("mobile mesonet", "lyrMesonet");
+  add("Action", "Chase briefing", () => setBriefing(true), "outlook, discussion, target");
+  add("Action", "Pick chase target", () => { setBriefing(true); BR.picking = true; canvas.style.cursor = "crosshair"; renderBriefing(); toast("Tap the map where you want to chase."); });
+  add("Forecast layer", "Thunderstorm outlook (Bureau style)", () => { S.settings.fcLayer = "outlook"; save(); document.querySelector('#viewSeg [data-view="fc"]')?.click(); });
   if (typeof HEAT_VARS !== "undefined") for (const [k, V] of Object.entries(HEAT_VARS))
     add("Heat map", V.name, () => { S.settings.heatVar = k; if (!S.settings.heat) setHeat(true); $("heatVarMap").value = k; $("heatVarMap").onchange({ target: { value: k } }); }, "colour the map by this");
   add("Action", "Tropical cyclones list", () => { if (!S.settings.cyclones) $("lyrCyclones").click(); const p = $("tcPanel"); p.hidden = false; p.scrollIntoView({ behavior: "smooth" }); });

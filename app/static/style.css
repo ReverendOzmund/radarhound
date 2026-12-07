@@ -690,3 +690,35 @@ body.kiosk .toolbar { display: none !important; }
 .tc-zone { color: #ffb4a8; }
 .tc-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tc-actions .tbtn { text-decoration: none; font-size: 12px; }
+
+/* ---------------------------------------------------------------- chase briefing */
+.br-head { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; }
+.br-badge { background: var(--tier); color: #0f1a20; font-family: var(--num); font-weight: 700; font-size: 15px; padding: 4px 10px; border-radius: 6px; }
+.br-head span:last-child { color: var(--dim); font-size: 13px; }
+.br-disc p { margin: 8px 0; font-size: 14px; line-height: 1.45; }
+.br-disc b { color: var(--text); }
+.br-target { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 4px; }
+.br-target-head { margin-bottom: 4px; font-size: 15px; }
+.tier-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.tbtn.on { border-color: var(--amber); color: var(--amber); }
+.meso-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.meso-lab { color: var(--dim); font-size: 12px; margin-right: 2px; }
+.meso-chip { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 12px; padding: 2px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+.meso-chip.on, .meso-chip:hover { border-color: var(--amber); color: var(--amber); }
+
+/* ---------------------------------------------------------------- mobile mesonet */
+.mn-calls { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+.mn-call { font-size: 13px; padding: 5px 8px; border-radius: 6px; border-left: 3px solid var(--line); background: var(--panel-2); }
+.mn-call.warn { border-left-color: #f07b17; }
+.mn-call.storm { border-left-color: #e0261f; }
+.mn-call.info { border-left-color: #3fb0a0; }
+.mn-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.mn-head b { font-size: 15px; }
+.mn-head small, .mn-small small { color: var(--dim); }
+.mn-grid { display: grid; gap: 2px; }
+.mn-row { display: grid; grid-template-columns: 92px auto 1fr; gap: 8px; align-items: baseline; padding: 3px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.mn-row span { color: var(--dim); font-size: 13px; }
+.mn-row b { font-family: var(--num); font-variant-numeric: tabular-nums; }
+.mn-row small { color: var(--dim); text-align: right; font-family: var(--num); font-size: 12px; }
+.mn-small { border-top: 1px solid var(--line); padding: 6px 0; font-size: 13px; }
+.mn-small div { font-family: var(--num); margin-top: 2px; }

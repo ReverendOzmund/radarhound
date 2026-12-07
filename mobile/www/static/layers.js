@@ -205,7 +205,7 @@ function fcFieldCanvas(p) {
   if (!D) return null;
   const t = fcIndexIn(D);
   if (FC_LAYERS[layer].kind === "marine") isLand(0, 0);          // make sure the land mask is built first
-  const key = `${layer}|${kind}|${model}|${t}|${D.fetched}|${seaMask ? 1 : 0}`;
+  const key = `${layer}|${kind}|${model}|${t}|${D.fetched}|${seaMask ? 1 : 0}|${FC_LAYERS[layer].cacheKey ? FC_LAYERS[layer].cacheKey() : ""}`;
   const hit = S.fc.fields.get(key);
   if (hit) return { canvas: hit, D };
   const N = 200, cv = document.createElement("canvas"); cv.width = cv.height = N;

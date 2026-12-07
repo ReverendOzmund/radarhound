@@ -101,8 +101,10 @@ function chart(el, { t, series, title, unit, height = 100, minZero = false, righ
   }
   if (rightMax) g += `<text x="${W - 2}" y="${padT + 8}" text-anchor="end" fill="#8aa0a6" font-size="10">${rightMax}%</text>`;
   // midnight ticks
+  let lastMid = null;
   for (const ts of t) {
-    if (fmtH23.format(new Date(ts * 1000)) === "00") g += `<line x1="${X(ts)}" x2="${X(ts)}" y1="${padT}" y2="${padT + ih}" stroke="#263b44" stroke-dasharray="2 3"/><text x="${X(ts) + 3}" y="${H - 3}" fill="#8aa0a6" font-size="10">${fmtDay.format(new Date(ts * 1000))}</text>`;
+    const day = fmtDay.format(new Date(ts * 1000));          // label each midnight once, however often the data reports
+    if (fmtH23.format(new Date(ts * 1000)) === "00" && day !== lastMid && (lastMid = day)) g += `<line x1="${X(ts)}" x2="${X(ts)}" y1="${padT}" y2="${padT + ih}" stroke="#263b44" stroke-dasharray="2 3"/><text x="${X(ts) + 3}" y="${H - 3}" fill="#8aa0a6" font-size="10">${fmtDay.format(new Date(ts * 1000))}</text>`;
   }
   const now = Date.now() / 1000;
   if (now > t0 && now < t1) g += `<line x1="${X(now)}" x2="${X(now)}" y1="${padT}" y2="${padT + ih}" stroke="#f2a93b" stroke-width="1" opacity=".7"/>`;
