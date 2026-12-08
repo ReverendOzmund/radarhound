@@ -744,3 +744,39 @@ body.kiosk .toolbar { display: none !important; }
 .rf-days .desc { font-family: var(--body); font-size: 13px; color: var(--dim); }
 .rf-days .mm, .rf-days .rain { text-align: right; }
 .rf-days .rain { color: var(--home); }
+
+/* ---------------------------------------------------------------- satellite viewer */
+.sv-wrap { position: fixed; inset: 0; z-index: 900; background: #05090b; display: flex; flex-direction: column; }
+body.sv-open { overflow: hidden; }
+.sv-top { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; background: rgba(15, 26, 32, .96); border-bottom: 1px solid var(--line); z-index: 2; }
+.sv-title { font-family: var(--num); font-size: 17px; color: var(--amber); white-space: nowrap; }
+.sv-prods { display: flex; flex-wrap: wrap; gap: 4px; }
+.sv-prod { background: var(--panel-2); color: var(--dim); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-family: var(--num); font-size: 14px; cursor: pointer; }
+.sv-prod.on { background: var(--amber); color: #0f1a20; border-color: var(--amber); font-weight: 700; }
+.sv-right { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.sv-right select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.sv-x { font-size: 15px; }
+.sv-layers { position: absolute; right: 12px; top: 100%; margin-top: 6px; background: rgba(15, 26, 32, .97); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: grid; gap: 4px; font-size: 14px; }
+.sv-layers label { display: flex; gap: 6px; align-items: center; cursor: pointer; white-space: nowrap; }
+#svCanvas { flex: 1; width: 100%; min-height: 0; touch-action: none; cursor: grab; display: block; }
+#svCanvas:active { cursor: grabbing; }
+.sv-load { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); background: rgba(15, 26, 32, .9); border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; font-size: 13px; color: var(--dim); }
+.sv-desc { position: absolute; left: 12px; bottom: 112px; font-size: 12px; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px #000; pointer-events: none; }
+.sv-bottom { background: rgba(15, 26, 32, .96); border-top: 1px solid var(--line); padding: 6px 12px 8px; display: grid; gap: 6px; }
+.sv-ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sv-ctl input[type=range] { flex: 1; min-width: 120px; accent-color: var(--amber); }
+.sv-play { min-width: 44px; }
+.sv-fps { font-family: var(--num); font-size: 13px; color: var(--dim); min-width: 44px; text-align: center; }
+.sv-time { font-family: var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sv-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--dim); }
+.sv-legend { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; font-size: 12px; }
+.sv-lt { color: var(--dim); grid-row: span 2; }
+.sv-ramp { height: 10px; border-radius: 3px; border: 1px solid var(--line); }
+.sv-ticks { position: relative; height: 14px; font-family: var(--num); color: var(--dim); display: flex; justify-content: space-between; }
+.sv-ticks i { font-style: normal; }
+.sv-ticks i[style] { position: absolute; transform: translateX(-50%); }
+@media (max-width: 700px) { .sv-title { display: none; } .sv-prod { padding: 4px 7px; font-size: 13px; } .sv-desc { bottom: 150px; } }
+.sv-ltg.on { background: #ffe14a; color: #0f1a20; border-color: #ffe14a; font-weight: 700; }
+.sv-right select#svLtgWin[hidden] { display: none; }
+.sv-ltginfo { position: absolute; left: 50%; transform: translateX(-50%); bottom: 112px; background: rgba(15, 26, 32, .88); border: 1px solid rgba(255, 225, 74, .5); border-radius: 14px; padding: 3px 12px; font-family: var(--num); font-size: 13px; color: #ffe14a; white-space: nowrap; pointer-events: none; }
+@media (max-width: 700px) { .sv-ltginfo { bottom: 150px; font-size: 12px; white-space: normal; text-align: center; width: 90%; } }

@@ -16,7 +16,7 @@ Project page: https://reverendozmund.github.io/radarhound/
 
 **Contents:** [Quick start](#quick-start) · [What's new](#whats-new) · [Updating](#updating) ·
 [What's in it](#whats-in-it) · [Phone app](#phone-app-and-pc) · [Configure](#configure) ·
-[Radarhound forecast](#radarhound-forecast) · [Chase briefing](#chase-briefing) · [Mobile mesonet](#mobile-mesonet) ·
+[Radarhound forecast](#radarhound-forecast) · [Satellite viewer](#satellite-viewer) · [Chase briefing](#chase-briefing) · [Mobile mesonet](#mobile-mesonet) ·
 [Heat map](#heat-map) · [Tropical cyclones](#tropical-cyclones) · [Modes](#modes) ·
 [Radarhound warnings](#radarhound-warnings-automated-unofficial) · [Data and terms](NOTICE.md)
 
@@ -44,6 +44,15 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
 | The radar picker: search, pin your radars (★), nearest first | The Android app: your server, or no server at all |
 
 ## What's new
+
+**8 December 2026: the satellite viewer**
+- 🛰 **Sat viewer** above the map: full screen Himawari loops like the Bureau's Satellite Viewer, from the
+  same images: Day + Night true colour, Visible, Infrared, Infrared + Zehr and **Lightning**, every
+  10 minutes, zoomable to about 1 km, 2 to 8 hour loops at 1 to 24 frames a second.
+- Lightning first: it opens on the Bureau's lightning image, and ⚡ **Lightning** puts Radarhound's live
+  strikes on any product (10, 30 or 60 minutes per frame, live to now on the latest frame), with a count
+  and the nearest strike to home. [More](#satellite-viewer)
+- Android app 2.7.0.
 
 **8 December 2026: the Radarhound forecast**
 - A written forecast for home, a saved spot, a pin, where you are or your chase target, in plain words
@@ -113,6 +122,8 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
   band, and why, place by place
 - **Tropical cyclones:** every active cyclone around Australia (GDACS): track so far, forecast track, wind zones,
   distance and closest approach to home, BoM's cyclone warnings, and an alert when one heads your way
+- **Satellite viewer:** full screen Himawari loops like the Bureau's Satellite Viewer (true colour,
+  visible, infrared, Zehr, lightning) with Radarhound's live lightning on top
 - **Radarhound forecast:** a written forecast for any spot that says what the weather can do there and why:
   storms and their hazards, heat, wind, heavy rain, fire weather, fog, frost and dust
 - **Forecasts:** 30+ Windy-style map layers (wind particles, CAPE, SCP/STP, helicity, upper air, sea,
@@ -522,6 +533,29 @@ Rotation hunt, Tornado and debris, Hail, Supercell environment, Wind shear, Inst
 Jet stream, Synoptic chart, Satellite and lightning, Fire weather, Smoke and air, Heavy rain and
 flooding, Surf and sea, Chase day, Mesoanalysis, Heat, Cyclone watch. "Save current setup" stores your own. In Forecast view, each extra pane can
 show another model or another layer (e.g. SCP | STP | shear | helicity).
+
+## Satellite viewer
+
+🛰 **Sat viewer** above the map (or search "satellite viewer") opens a full screen Himawari viewer in the
+style of the Bureau's [Satellite Viewer](http://satview.bom.gov.au/), from the same image tiles.
+
+- **Products:** Day + Night (true colour by day, infrared cloud over city lights at night), Visible,
+  Infrared (with a cloud-top temperature legend), Infrared + Zehr (colder than −30°C coloured: deep storms
+  and cyclones), and **Lightning** (infrared with the Weatherzone Total Lightning Network's strikes, which
+  is where it opens).
+- **⚡ Lightning:** Radarhound's own live strikes (Blitzortung) on any product: the 10, 30 or 60 minutes up
+  to each frame, white when fresh through yellow and orange to red. On the latest frame they run to *now*,
+  since the newest satellite image is already 10 to 25 minutes old. Shows the strikes in view and the
+  nearest one to home.
+- **Loop:** the last 2, 4 or 8 hours of 10-minute images, 1 to 24 frames a second, step, scrub, Latest.
+  It loads every frame for what's on screen first, so it plays without gaps.
+- **Map:** drag, wheel, pinch or double-tap to zoom down to about 1 km; Australia and Home buttons;
+  Layers for coastlines, boundaries, roads, cities, home and you, and a lat/lon grid.
+- **Keys:** space plays and pauses, ← → step, + − zoom, Esc closes.
+
+The images come from the Bureau's tile servers straight to your browser (not through your Radarhound
+server), so it works the same in phone mode. A full-screen 4-hour loop is about 20 to 40 MB; on mobile data
+use 2 h.
 
 ## Radarhound forecast
 

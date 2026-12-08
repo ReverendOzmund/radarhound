@@ -15,7 +15,7 @@
 <link rel="manifest" href="/static/manifest.json">
 <meta name="theme-color" content="#0f1a20">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/style.css?v=27">
+<link rel="stylesheet" href="/static/style.css?v=28">
 </head>
 <body>
 <header class="top">
@@ -45,6 +45,7 @@
         <button id="rulerChip" class="chip" aria-pressed="false" title="Ruler: drag on the map (or hold Shift and drag)">📏 Ruler</button>
         <button id="cellsChip" class="chip" aria-pressed="false" title="Storm cell tracking (C)">⛈ Cells</button>
         <button id="meChip" class="chip" aria-pressed="false" title="Show where you are (needs https or localhost)">◎ Me</button>
+        <button id="svChip" class="chip" title="Satellite viewer: full screen Himawari loops like the Bureau's Satellite Viewer">🛰 Sat viewer</button>
         <button id="rfChip" class="chip" aria-pressed="true" title="Radarhound forecast: what the weather could do here, in plain words">🗒 Forecast</button>
         <button id="brChip" class="chip" title="Chase briefing: outlook, discussion and target">📋 Briefing</button>
         <button id="xsChip" class="chip pro" aria-pressed="false" title="Cross-section: drag a line on the map (raw volume, X)">✂ Section</button>
@@ -489,30 +490,63 @@
     </dl>
   </div>
 </div>
+<div class="sv-wrap" id="svWrap" hidden role="dialog" aria-label="Satellite viewer">
+  <div class="sv-top">
+    <b class="sv-title">🛰 Satellite viewer</b>
+    <div class="sv-prods" id="svProds"></div>
+    <div class="sv-right">
+      <button class="tbtn sv-ltg" id="svLtgBtn" title="Radarhound's live lightning (Blitzortung) on every product">⚡ Lightning</button>
+      <select id="svLtgWin" aria-label="Lightning shown per frame"><option value="10">10 min</option><option value="30">30 min</option><option value="60">60 min</option></select>
+      <select id="svFrames" aria-label="Loop length"><option value="12">2 h</option><option value="24">4 h</option><option value="48">8 h</option></select>
+      <button class="tbtn" id="svLayersBtn">Layers</button>
+      <button class="tbtn" id="svAus" title="All of Australia">Australia</button>
+      <button class="tbtn" id="svHome" title="Zoom to home">Home</button>
+      <button class="tbtn sv-x" id="svClose" title="Close (Esc)">✕</button>
+    </div>
+    <div class="sv-layers" id="svLayers" hidden></div>
+  </div>
+  <canvas id="svCanvas" aria-label="Satellite image"></canvas>
+  <div class="sv-load" id="svLoad" hidden></div>
+  <div class="sv-desc" id="svDesc"></div>
+  <div class="sv-ltginfo" id="svLtgInfo" hidden></div>
+  <div class="sv-bottom">
+    <div class="sv-legend" id="svLegend" hidden></div>
+    <div class="sv-ctl">
+      <button class="tbtn" id="svSlower" title="Slower">−</button><span class="sv-fps" id="svFps"></span><button class="tbtn" id="svFaster" title="Faster">+</button>
+      <button class="tbtn" id="svPrev" title="Back a frame (←)">⏮</button><button class="tbtn sv-play" id="svPlay" title="Play / pause (space)">▶</button><button class="tbtn" id="svNext" title="Forward a frame (→)">⏭</button>
+      <button class="tbtn" id="svLatest" title="Latest image">Latest</button>
+      <input type="range" id="svScrub" min="0" max="0" value="0" aria-label="Frame">
+      <span class="sv-time"><b id="svTime"></b> <span id="svAgo" class="dim"></span> <span id="svCount" class="dim"></span></span>
+    </div>
+    <div class="sv-foot"><span id="svCredit"></span><span id="svPos"></span></div>
+  </div>
+</div>
+
 <script>if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
-<script src="/static/perf.js?v=27"></script>
-<script src="/static/algo.js?v=27"></script>
-<script src="/static/app.js?v=27"></script>
-<script src="/static/gl.js?v=27"></script>
-<script src="/static/seamless.js?v=27"></script>
-<script src="/static/cells.js?v=27"></script>
-<script src="/static/layers.js?v=27"></script>
-<script src="/static/supercell.js?v=27"></script>
-<script src="/static/alerts.js?v=27"></script>
-<script src="/static/ux.js?v=27"></script>
-<script src="/static/picker.js?v=27"></script>
-<script src="/static/modes.js?v=27"></script>
-<script src="/static/sounding.js?v=27"></script>
-<script src="/static/panels.js?v=27"></script>
-<script src="/static/dustdevil.js?v=27"></script>
-<script src="/static/sightings.js?v=27"></script>
-<script src="/static/heat.js?v=27"></script>
-<script src="/static/cyclones.js?v=27"></script>
-<script src="/static/briefing.js?v=27"></script>
-<script src="/static/mesonet.js?v=27"></script>
-<script src="/static/capdome.js?v=27"></script>
-<script src="/static/rhforecast.js?v=27"></script>
-<script src="/static/icons.js?v=27"></script>
-<script src="/static/health.js?v=27"></script>
+<script src="/static/perf.js?v=28"></script>
+<script src="/static/algo.js?v=28"></script>
+<script src="/static/app.js?v=28"></script>
+<script src="/static/gl.js?v=28"></script>
+<script src="/static/seamless.js?v=28"></script>
+<script src="/static/cells.js?v=28"></script>
+<script src="/static/layers.js?v=28"></script>
+<script src="/static/supercell.js?v=28"></script>
+<script src="/static/alerts.js?v=28"></script>
+<script src="/static/ux.js?v=28"></script>
+<script src="/static/picker.js?v=28"></script>
+<script src="/static/modes.js?v=28"></script>
+<script src="/static/sounding.js?v=28"></script>
+<script src="/static/panels.js?v=28"></script>
+<script src="/static/dustdevil.js?v=28"></script>
+<script src="/static/sightings.js?v=28"></script>
+<script src="/static/heat.js?v=28"></script>
+<script src="/static/cyclones.js?v=28"></script>
+<script src="/static/briefing.js?v=28"></script>
+<script src="/static/mesonet.js?v=28"></script>
+<script src="/static/capdome.js?v=28"></script>
+<script src="/static/rhforecast.js?v=28"></script>
+<script src="/static/satview.js?v=28"></script>
+<script src="/static/icons.js?v=28"></script>
+<script src="/static/health.js?v=28"></script>
 </body>
 </html>
