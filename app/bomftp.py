@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import threading
+import socket
 import time
 
 log = logging.getLogger("radarhound.ftp")
@@ -30,6 +31,27 @@ _listing: dict = {}          # dir -> (fetched_at, [names])
 state = {"ok": None, "error": None, "last_list": None, "files": 0, "bytes": 0}
 
 
+_last_addr = None
+
+
+def _resolve() -> str:
+    """BoM's FTP address. Home DNS (Starlink's especially) drops a lookup now and then: try three times,
+    then use the address that worked last time, so one dropped lookup doesn't switch FTP off for 10 minutes."""
+    global _last_addr
+    err = None
+    for i in range(3):
+        try:
+            _last_addr = socket.getaddrinfo(HOST, PORT, type=socket.SOCK_STREAM)[0][4][0]
+            return _last_addr
+        except socket.gaierror as e:
+            err = e
+            if i < 2:
+                time.sleep(1.5)
+    if _last_addr:
+        return _last_addr
+    raise err
+
+
 def _connect() -> ftplib.FTP:
     global _ftp
     if _ftp is not None:
@@ -39,7 +61,7 @@ def _connect() -> ftplib.FTP:
         except ftplib.all_errors:
             _close()
     f = ftplib.FTP(timeout=30)
-    f.connect(HOST, PORT)
+    f.connect(_resolve(), PORT)
     f.login()                         # anonymous
     f.set_pasv(True)
     _ftp = f

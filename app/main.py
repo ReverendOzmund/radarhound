@@ -2605,9 +2605,10 @@ async def health():
         ws = bomwarn.state
         age = (time.time() - ws["last"]) / 60 if ws.get("last") else None
         lvl = "ok" if age is not None and age < 15 else "warn" if ws.get("loaded") else "down"
-        checks.append({"id": "warnings", "name": "BoM warnings", "level": lvl,
-                       "detail": (f"checked {ago(age)} via FTP" if age is not None else "not loaded yet")
-                       + (f" ({ws['error']})" if ws.get("error") else "")})
+        detail = (f"checked {ago(age)} via FTP" if age is not None else "not loaded yet") + (f" ({ws['error']})" if ws.get("error") else "")
+        if lvl != "ok" and RADAR_SOURCE == "auto":      # bom_warnings() uses the website's RSS meanwhile
+            lvl, detail = "warn", f"from the BoM website while FTP is unavailable (FTP: {detail})"
+        checks.append({"id": "warnings", "name": "BoM warnings", "level": lvl, "detail": detail})
     if bomftp.state.get("ok") is False:
         checks.append({"id": "ftp", "name": "BoM FTP feed", "level": "warn" if RADAR_SOURCE == "auto" else "down",
                        "detail": f"unreachable ({bomftp.state.get('error')})" + ("; using the website meanwhile" if RADAR_SOURCE == "auto" else "")})
