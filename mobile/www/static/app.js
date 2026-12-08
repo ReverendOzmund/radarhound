@@ -1096,8 +1096,11 @@ async function ensureLightning() {
   if (need0 > Date.now()) return;                 // forecast frames: no lightning in the future
   const live = Date.now() - need1 < 15 * 60e3;
   const stale = live && Date.now() - L.fetchedAt > 60e3;
-  if (L.radar === S.radar.id && need0 >= L.a && need1 <= L.b && !stale) return;
-  if (L.loading) return;
+  // on the live frame the wanted end is "now", which moves every second: what was fetched covers it until
+  // it goes stale (a minute), otherwise this asked the server again on every tick
+  const covered = L.radar === S.radar.id && need0 >= L.a && (need1 <= L.b || live);
+  if (covered && !stale) return;
+  if (L.loading || Date.now() - (L.failedAt || 0) < 30e3) return;     // after a failure, wait before asking again
   L.loading = true;
   const a = need0 - 3 * 3600e3, b = Math.min(Date.now(), need1 + 3600e3);
   try {
@@ -1112,8 +1115,9 @@ async function ensureLightning() {
         for (let i = 0; i < n; i++) strikes[i] = [hdr.t0 + secs[i] * 1000, la[i], lo[i]];
         return { strikes, status: hdr.status };
       });
-    if (r) { Object.assign(L, { a, b: Math.max(b, live ? Date.now() : b), strikes: r.strikes, status: r.status, fetchedAt: Date.now(), radar: S.radar.id }); checkLightningAlert(); }
-  } catch { /* keep old */ }
+    if (r) { Object.assign(L, { a, b: Math.max(b, live ? Date.now() : b), strikes: r.strikes, status: r.status, fetchedAt: Date.now(), radar: S.radar.id, failedAt: 0 }); checkLightningAlert(); }
+    else L.failedAt = Date.now();
+  } catch { L.failedAt = Date.now(); /* keep old */ }
   L.loading = false;
   draw(); updateLightningSummary();
 }

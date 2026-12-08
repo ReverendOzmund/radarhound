@@ -55,7 +55,11 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
 - Fixed: the "Read me today" button did nothing since the Briefing button arrived (they shared a name).
 - **Linux desktop app:** one command adds a Radarhound icon to the app menu and desktop that starts the
   server and opens Radarhound in its own window. [How](#pc-windows-macos-linux)
-- Android app 2.6.0.
+- Fixed: on a freshly started server (one radar frame playing), the page asked for the whole country's
+  lightning every second, which made everything slow. Now once a minute.
+- Fixed: on rootless Podman (Bazzite, Fedora), `localhost` could get an empty reply; the server now listens
+  on IPv6 too when it can.
+- Android app 2.6.1.
 
 **8 December 2026: see the cap and the heat dome**
 - **Cap** (Map tab): hatching where the cap holds storms back, heavier as it strengthens, and the cap

@@ -48,7 +48,7 @@ cat > "$BIN" <<LAUNCHER
 SRC="$SRC"
 ENGINE="$ENGINE"
 TZ_NAME="$TZ_NAME"
-URL="http://localhost:8686"
+URL="http://127.0.0.1:8686"
 LAUNCHER
 cat >> "$BIN" <<'LAUNCHER'
 say() { command -v notify-send >/dev/null 2>&1 && notify-send -a Radarhound -i radarhound "Radarhound" "$1"; echo "$1"; }
