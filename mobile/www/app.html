@@ -16,7 +16,7 @@
 
 <meta name="theme-color" content="#0f1a20">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<link rel="stylesheet" href="/static/style.css?v=25">
+<link rel="stylesheet" href="/static/style.css?v=26">
 </head>
 <body>
 <header class="top">
@@ -46,7 +46,8 @@
         <button id="rulerChip" class="chip" aria-pressed="false" title="Ruler: drag on the map (or hold Shift and drag)">📏 Ruler</button>
         <button id="cellsChip" class="chip" aria-pressed="false" title="Storm cell tracking (C)">⛈ Cells</button>
         <button id="meChip" class="chip" aria-pressed="false" title="Show where you are (needs https or localhost)">◎ Me</button>
-        <button id="briefBtn" class="chip" title="Chase briefing: outlook, discussion and target">📋 Briefing</button>
+        <button id="rfChip" class="chip" aria-pressed="true" title="Radarhound forecast: what the weather could do here, in plain words">🗒 Forecast</button>
+        <button id="brChip" class="chip" title="Chase briefing: outlook, discussion and target">📋 Briefing</button>
         <button id="xsChip" class="chip pro" aria-pressed="false" title="Cross-section: drag a line on the map (raw volume, X)">✂ Section</button>
         <button id="explainChip" class="chip" title="What am I looking at? (I)">ⓘ Explain</button>
         <button id="helpChip" class="chip" title="Keyboard shortcuts (?)">?</button>
@@ -278,6 +279,12 @@
       <div class="now-actions"><button class="tbtn" id="briefBtn" type="button" title="Today's forecast, warnings and rain, read aloud">🔊 Read me today</button><span class="dim" id="briefText"></span></div>
     </section>
 
+    <section class="panel rf-panel" id="rfPanel" hidden>
+      <h2>Radarhound forecast <select id="rfWhere" class="spot-sel" aria-label="Forecast for"></select><button class="link-btn" id="rfSpeak" title="Read the forecast aloud">read</button><button class="link-btn" id="rfClose">hide</button></h2>
+      <div class="rf-name" id="rfName"></div>
+      <div id="rfBody"></div>
+    </section>
+
     <section class="panel" id="briefPanel" hidden>
       <h2>Chase briefing <select id="brDay" class="spot-sel" aria-label="Which day"><option value="0">Today</option><option value="1">Tomorrow</option><option value="2">Day after</option></select><button class="link-btn" id="brClose">hide</button></h2>
       <div id="brBody"></div>
@@ -483,29 +490,30 @@
     </dl>
   </div>
 </div>
-<script src="/static/perf.js?v=25"></script>
-<script src="/static/algo.js?v=25"></script>
-<script src="/static/app.js?v=25"></script>
-<script src="/static/gl.js?v=25"></script>
-<script src="/static/seamless.js?v=25"></script>
-<script src="/static/cells.js?v=25"></script>
-<script src="/static/layers.js?v=25"></script>
-<script src="/static/supercell.js?v=25"></script>
-<script src="/static/alerts.js?v=25"></script>
-<script src="/static/ux.js?v=25"></script>
-<script src="/static/picker.js?v=25"></script>
-<script src="/static/modes.js?v=25"></script>
-<script src="/static/sounding.js?v=25"></script>
-<script src="/static/panels.js?v=25"></script>
-<script src="/static/dustdevil.js?v=25"></script>
-<script src="/static/sightings.js?v=25"></script>
-<script src="/static/heat.js?v=25"></script>
-<script src="/static/cyclones.js?v=25"></script>
-<script src="/static/briefing.js?v=25"></script>
-<script src="/static/mesonet.js?v=25"></script>
-<script src="/static/capdome.js?v=25"></script>
-<script src="/static/icons.js?v=25"></script>
-<script src="/static/health.js?v=25"></script>
+<script src="/static/perf.js?v=26"></script>
+<script src="/static/algo.js?v=26"></script>
+<script src="/static/app.js?v=26"></script>
+<script src="/static/gl.js?v=26"></script>
+<script src="/static/seamless.js?v=26"></script>
+<script src="/static/cells.js?v=26"></script>
+<script src="/static/layers.js?v=26"></script>
+<script src="/static/supercell.js?v=26"></script>
+<script src="/static/alerts.js?v=26"></script>
+<script src="/static/ux.js?v=26"></script>
+<script src="/static/picker.js?v=26"></script>
+<script src="/static/modes.js?v=26"></script>
+<script src="/static/sounding.js?v=26"></script>
+<script src="/static/panels.js?v=26"></script>
+<script src="/static/dustdevil.js?v=26"></script>
+<script src="/static/sightings.js?v=26"></script>
+<script src="/static/heat.js?v=26"></script>
+<script src="/static/cyclones.js?v=26"></script>
+<script src="/static/briefing.js?v=26"></script>
+<script src="/static/mesonet.js?v=26"></script>
+<script src="/static/capdome.js?v=26"></script>
+<script src="/static/rhforecast.js?v=26"></script>
+<script src="/static/icons.js?v=26"></script>
+<script src="/static/health.js?v=26"></script>
 <script src="/static/phone-engine.js"></script>
 <script src="/static/phone-ui.js"></script>
 </body>

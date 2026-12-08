@@ -183,7 +183,7 @@ const S = {
     motion: { dir: 60, spd: 40 }, cells: false, cellThr: 6, ltgAlertKm: 0,
     fcLayer: "wind", fcModel: "best", fcLevel: 500, fcIso: "none", ltgDensity: false, fcParticles: true, fcIsobars: false, stations: false, roads: false, fires: false, reports: true, contour: "none", rotDet: true, couplets: true, envOverlay: "none", wxw: true, watches: true, mode: null, gpu: true, seamless: true, alerts: "near", alertVoice: true, alertBom: true, alertNear: 50, townLabels: "bom", mosaic: false,
     heat: false, heatVar: "t", heatOpacity: 70, heatLabels: true, cyclones: true, alertTc: true,
-    bounds: false, briefing: false, mesonet: false, brTarget: null, cap: false, dome: false,
+    bounds: false, briefing: false, mesonet: false, brTarget: null, cap: false, dome: false, rhfc: true, rfWhere: "fc",
   }, store.get("settings", {})),
 };
 const save = () => store.set("settings", S.settings);

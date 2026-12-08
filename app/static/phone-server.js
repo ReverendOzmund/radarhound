@@ -248,6 +248,27 @@ const WXP = (() => {
     } catch { /* optional */ }
     return { main, models, rain_range };
   }
+  // the Radarhound forecast's data (same as /api/rhforecast on the server)
+  const RHFC_HOURLY = ["relative_humidity_2m", "weather_code", "visibility", "convective_inhibition", "freezing_level_height",
+    "wind_speed_850hPa", "wind_direction_850hPa", "wind_speed_500hPa", "wind_direction_500hPa", "uv_index", "precipitation"];
+  async function rhforecast(q) {
+    const fc = await forecast(q), h = home();
+    const lat = q.get("lat") != null ? +(+q.get("lat")).toFixed(3) : h.lat, lon = q.get("lon") != null ? +(+q.get("lon")).toFixed(3) : h.lon;
+    const ex = await cached(`rhfc|${lat},${lon}`, 1800e3, () => http(OM, "json", { params: { latitude: lat, longitude: lon, timezone: tzName(),
+      timeformat: "unixtime", forecast_days: 7, past_days: 2, hourly: RHFC_HOURLY.join(","), daily: "sunrise,sunset,uv_index_max" } })).catch(() => null);
+    const H = { ...fc.main.hourly }, D = { ...fc.main.daily };
+    let past = null;
+    if (ex) {
+      const EH = ex.hourly || {}, at = new Map((EH.time || []).map((t, i) => [t, i])), idx = H.time.map(t => at.get(t));
+      for (const k of RHFC_HOURLY) if (k !== "precipitation") { const src = EH[k] || []; H[k] = idx.map(i => (i == null ? null : src[i] ?? null)); }
+      const now = Date.now() / 1000;
+      past = +(EH.time || []).reduce((s, t, i) => s + (t >= now - 48 * 3600 && t <= now ? EH.precipitation[i] || 0 : 0), 0).toFixed(1);
+      const ED = ex.daily || {}, dat = new Map((ED.time || []).map((t, i) => [t, i]));
+      for (const k of ["sunrise", "sunset", "uv_index_max"]) D[k] = D.time.map(t => (dat.has(t) ? (ED[k] || [])[dat.get(t)] ?? null : null));
+    }
+    return { lat, lon, utc_offset_seconds: fc.main.utc_offset_seconds || 0, hourly: H, daily: D, rain_range: fc.rain_range,
+      rain_past_48h: past, extras: !!ex, generated: new Date().toISOString() };
+  }
   function rainRanges(d) {
     const H = d.hourly, off = d.utc_offset_seconds || 0, days = {};
     const members = Object.keys(H).filter(k => k.startsWith("precipitation"));
@@ -919,6 +940,7 @@ const WXP = (() => {
       }
       case "lightning": { const r = lightning(q); return r instanceof ArrayBuffer ? bin(r) : json(r); }
       case "forecast": return json(await forecast(q));
+      case "rhforecast": return json(await rhforecast(q));
       case "sounding": return json(await sounding(q));
       case "fcgrid": {
         const D = await fcgrid(q.get("radar"), q.get("model") || "best", q.get("kind") || "sfc");
@@ -1062,5 +1084,5 @@ const WXP = (() => {
 
   document.documentElement.classList.add("phone-mode");
   return { http, cached, home, followed, myRadars, radarById, radarPoint, frameBuf, loopNames, frameIndex, frameBytes, LTG, ltgConnect, DATA, ready, NAT,
-    fcgrid, pointEnv, ddIndex, forecast, warnings: bomWarnings, warningText, stateObs, STATE_OF, dist, loadImageUrl, native, LS, origFetch, KM, nameTime, cyclones, tcAlert };
+    fcgrid, pointEnv, ddIndex, forecast, rhforecast, warnings: bomWarnings, warningText, stateObs, STATE_OF, dist, loadImageUrl, native, LS, origFetch, KM, nameTime, cyclones, tcAlert };
 })();

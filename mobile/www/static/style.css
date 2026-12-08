@@ -722,3 +722,25 @@ body.kiosk .toolbar { display: none !important; }
 .mn-row small { color: var(--dim); text-align: right; font-family: var(--num); font-size: 12px; }
 .mn-small { border-top: 1px solid var(--line); padding: 6px 0; font-size: 13px; }
 .mn-small div { font-family: var(--num); margin-top: 2px; }
+
+/* ---------------------------------------------------------------- Radarhound forecast */
+.rf-name { color: var(--dim); font-size: 13px; margin: -4px 0 6px; }
+.rf-head { font-family: var(--num); font-size: 18px; font-weight: 700; line-height: 1.25; margin: 2px 0 8px; }
+.rf-alerts { background: rgba(224, 38, 31, .14); border-left: 3px solid #e0261f; padding: 6px 9px; margin: 0 0 8px; font-size: 13px; border-radius: 4px; }
+.rf-week { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 0 0 10px; }
+.rf-lab { color: var(--dim); font-size: 12px; margin-right: 2px; }
+.rf-tag { font-size: 12px; padding: 2px 8px; border-radius: 11px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); white-space: nowrap; }
+.rf-tag i { font-style: normal; color: var(--dim); }
+.rf-per { border-left: 3px solid var(--tier, #33454d); padding: 2px 0 2px 10px; margin: 0 0 10px; }
+.rf-per.rf-sev { background: color-mix(in srgb, var(--tier) 9%, transparent); }
+.rf-per-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; align-items: baseline; }
+.rf-per-head b { font-size: 15px; }
+.rf-facts { display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--num); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--dim); }
+.rf-per p { margin: 4px 0; font-size: 14px; line-height: 1.45; }
+.rf-why { color: var(--dim); font-size: 13px; }
+.rf-trend p { margin: 4px 0; font-size: 13px; }
+.rf-days { display: grid; grid-template-columns: auto 1fr auto auto; gap: 4px 10px; margin: 8px 0; font-family: var(--num); font-variant-numeric: tabular-nums; align-items: center; }
+.rf-days .d { color: var(--dim); }
+.rf-days .desc { font-family: var(--body); font-size: 13px; color: var(--dim); }
+.rf-days .mm, .rf-days .rain { text-align: right; }
+.rf-days .rain { color: var(--home); }

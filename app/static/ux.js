@@ -486,6 +486,8 @@ function paletteItems() {
   tog("sightings", "lyrReports");
   tog("heat map", "lyrHeat"); tog("tropical cyclones", "lyrCyclones"); tog("boundaries (dryline, trough, low-level jet)", "lyrBounds"); tog("mobile mesonet", "lyrMesonet"); tog("cap (CIN hatching)", "lyrCap"); tog("heat dome (500 hPa)", "lyrDome");
   add("Action", "Chase briefing", () => setBriefing(true), "outlook, discussion, target");
+  add("Action", "Radarhound forecast", () => setRhfc(true), "what the weather could do here, today, tonight, tomorrow, week");
+  add("Action", "Read the forecast aloud", () => { setRhfc(true); setTimeout(() => $("rfSpeak").click(), 300); }, "speak, voice");
   add("Action", "Pick chase target", () => { setBriefing(true); BR.picking = true; canvas.style.cursor = "crosshair"; renderBriefing(); toast("Tap the map where you want to chase."); });
   add("Forecast layer", "Thunderstorm outlook (Bureau style)", () => { S.settings.fcLayer = "outlook"; save(); document.querySelector('#viewSeg [data-view="fc"]')?.click(); });
   if (typeof HEAT_VARS !== "undefined") for (const [k, V] of Object.entries(HEAT_VARS))

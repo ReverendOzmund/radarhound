@@ -1004,6 +1004,57 @@ def _rain_ranges(d):
     return out
 
 
+# The Radarhound forecast (rhforecast.js writes it): the 7-day point forecast above plus what it takes to say what
+# the weather could do there: humidity, the sky, visibility (fog), the cap, the freezing level, the 850 and
+# 500 hPa winds (shear and storm motion), UV, sunrise and sunset, and the last two days' rain (fire weather, dust).
+RHFC_HOURLY = ["relative_humidity_2m", "weather_code", "visibility", "convective_inhibition", "freezing_level_height",
+               "wind_speed_850hPa", "wind_direction_850hPa", "wind_speed_500hPa", "wind_direction_500hPa", "uv_index", "precipitation"]
+
+
+@app.get("/api/rhforecast")
+async def get_rhforecast(lat: float | None = None, lon: float | None = None):
+    plat, plon = query_point(lat, lon)
+    fc = await get_forecast(plat, plon)
+
+    async def load():
+        r = await get_retry("https://api.open-meteo.com/v1/forecast", {
+            "latitude": plat, "longitude": plon, "timezone": TZ_NAME, "timeformat": "unixtime", "forecast_days": 7, "past_days": 2,
+            "hourly": ",".join(RHFC_HOURLY), "daily": "sunrise,sunset,uv_index_max"})
+        return r.json()
+    try:
+        ex = await cached(f"rhfc|{plat},{plon}", 1800, load)
+    except Exception:
+        ex = None
+    return rhforecast_merge(fc, ex, plat, plon)
+
+
+def rhforecast_merge(fc, ex, lat, lon):
+    """One set of hourly and daily arrays on the main forecast's times, the extras lined up by time."""
+    H = dict(fc["main"]["hourly"])
+    D = dict(fc["main"]["daily"])
+    past = None
+    if ex:
+        EH = ex.get("hourly") or {}
+        at = {t: i for i, t in enumerate(EH.get("time") or [])}
+        idx = [at.get(t) for t in H["time"]]
+        for k in RHFC_HOURLY:
+            if k == "precipitation":
+                continue
+            src = EH.get(k) or []
+            H[k] = [src[i] if i is not None and i < len(src) else None for i in idx]
+        rain = EH.get("precipitation") or []
+        now = time.time()
+        past = round(sum(v or 0 for t, v in zip(EH.get("time") or [], rain) if now - 48 * 3600 <= t <= now), 1)
+        ED = ex.get("daily") or {}
+        dat = {t: i for i, t in enumerate(ED.get("time") or [])}
+        for k in ("sunrise", "sunset", "uv_index_max"):
+            src = ED.get(k) or []
+            D[k] = [src[dat[t]] if t in dat and dat[t] < len(src) else None for t in D["time"]]
+    return {"lat": lat, "lon": lon, "utc_offset_seconds": fc["main"].get("utc_offset_seconds", 0), "hourly": H, "daily": D,
+            "rain_range": fc.get("rain_range"), "rain_past_48h": past, "extras": ex is not None,
+            "generated": datetime.now(timezone.utc).isoformat()}
+
+
 # ---------------------------------------------------------------- satellite
 def radar_point(rid):
     if rid == national.PID:

@@ -16,7 +16,7 @@ Project page: https://reverendozmund.github.io/radarhound/
 
 **Contents:** [Quick start](#quick-start) · [What's new](#whats-new) · [Updating](#updating) ·
 [What's in it](#whats-in-it) · [Phone app](#phone-app-and-pc) · [Configure](#configure) ·
-[Chase briefing](#chase-briefing) · [Mobile mesonet](#mobile-mesonet) ·
+[Radarhound forecast](#radarhound-forecast) · [Chase briefing](#chase-briefing) · [Mobile mesonet](#mobile-mesonet) ·
 [Heat map](#heat-map) · [Tropical cyclones](#tropical-cyclones) · [Modes](#modes) ·
 [Radarhound warnings](#radarhound-warnings-automated-unofficial) · [Data and terms](NOTICE.md)
 
@@ -44,6 +44,16 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
 | The radar picker: search, pin your radars (★), nearest first | The Android app: your server, or no server at all |
 
 ## What's new
+
+**8 December 2026: the Radarhound forecast**
+- A written forecast for home, a saved spot, a pin, where you are or your chase target, in plain words
+  like the Bureau's town forecasts, that says what the weather there can do and why: storms (how likely,
+  hail, damaging winds, heavy rain, dry lightning, which way they'd move, and the CAPE, shear and cap
+  behind it), heat, wind and gusty changes, heavy rain, fire weather, fog, frost and dust. Today, tonight,
+  tomorrow and tomorrow night in full, the rest of the week a line a day, the week's worst at a glance,
+  and **read** to hear it. 🗒 **Forecast** above the map. [More](#radarhound-forecast)
+- Fixed: the "Read me today" button did nothing since the Briefing button arrived (they shared a name).
+- Android app 2.6.0.
 
 **8 December 2026: see the cap and the heat dome**
 - **Cap** (Map tab): hatching where the cap holds storms back, heavier as it strengthens, and the cap
@@ -97,6 +107,8 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
   band, and why, place by place
 - **Tropical cyclones:** every active cyclone around Australia (GDACS): track so far, forecast track, wind zones,
   distance and closest approach to home, BoM's cyclone warnings, and an alert when one heads your way
+- **Radarhound forecast:** a written forecast for any spot that says what the weather can do there and why:
+  storms and their hazards, heat, wind, heavy rain, fire weather, fog, frost and dust
 - **Forecasts:** 30+ Windy-style map layers (wind particles, CAPE, SCP/STP, helicity, upper air, sea,
   air quality), model comparison, skew-T soundings, a rain-in-the-next-hour nowcast and BoM-style rain ranges
 - **Alerts:** tone and spoken alerts (NWS style) on the page and the phone for warnings, lightning,
@@ -485,6 +497,32 @@ Rotation hunt, Tornado and debris, Hail, Supercell environment, Wind shear, Inst
 Jet stream, Synoptic chart, Satellite and lightning, Fire weather, Smoke and air, Heavy rain and
 flooding, Surf and sea, Chase day, Mesoanalysis, Heat, Cyclone watch. "Save current setup" stores your own. In Forecast view, each extra pane can
 show another model or another layer (e.g. SCP | STP | shear | helicity).
+
+## Radarhound forecast
+
+The **Radarhound forecast** panel sits under "Right now" (🗒 **Forecast** above the map shows or hides it).
+It writes a forecast in plain words for one place: home, or the spot the forecast charts are on (a saved
+spot or a pin's **Forecast here**), where you are (needs ◎ Me), or your chase target. **read** says it aloud.
+
+- **Headline:** the worst thing in the next day and a half, or how it looks if nothing stands out.
+- **In force:** Bureau and Radarhound warnings covering the place right now.
+- **Next 7 days could bring:** storms (in the Bureau's outlook tiers), heat, damaging gusts, heavy rain,
+  fire weather, fog, frost and dust, each with its worst day.
+- **Today (or this afternoon), tonight, tomorrow, tomorrow night:** sky, rain chance and when it's most
+  likely, the rain range (ECMWF ensemble, like the 7-day list), temperatures and feels-like, wind and when
+  it turns, gusts, and a gusty change with the temperature drop. When storms are in it: how likely,
+  from when, what they could bring (large or giant hail, damaging winds and dry microbursts, heavy rain
+  and flash flooding, a tornado), whether they'd be high-based with dry lightning, which way they'd move,
+  and **why**: how unstable the air is, the shear, the cap and the cloud base. Unstable but capped days
+  say so. Plus extreme heat and hot, humid days, hot nights, frost, fog, raised dust and fire weather.
+- **The days after:** a line each, and the big changes in the week (cool changes, heating up, a run of
+  35° days and whether the nights stay warm).
+
+It reads Open-Meteo's best model at that point with the same storm tiers and hazard rules as the chase
+briefing (and the briefing's grids when they're already loaded). Fire weather is a rough McArthur index
+with the last two days' rain, not the Fire Danger Rating. It's Radarhound's reading of the models,
+not a Bureau forecast: check the Bureau's forecast and warnings when it matters. Each place costs about
+three Open-Meteo calls per half hour.
 
 ## Chase briefing
 

@@ -457,7 +457,7 @@ function renderMesoBar() {
 function setupBriefing() {
   $("brDay").onchange = renderBriefing;
   $("brClose").onclick = () => setBriefing(false);
-  $("briefBtn").onclick = () => setBriefing(!S.settings.briefing);
+  $("brChip").onclick = () => setBriefing(!S.settings.briefing);
   $("lyrBounds").checked = !!S.settings.bounds;
   $("lyrBounds").onchange = e => { S.settings.bounds = e.target.checked; save(); draw(); renderBriefing(); };
   $("fcLayer").addEventListener("change", () => setTimeout(renderMesoBar, 0));
