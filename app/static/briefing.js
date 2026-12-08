@@ -440,7 +440,7 @@ function setBriefing(on) {
 }
 
 // ---------------------------------------------------------------- the mesoanalysis bar (forecast view)
-const MESO = [["cape", "CAPE"], ["cin", "CIN"], ["srh1", "SRH"], ["stp", "STP"], ["scp", "SCP"], ["shear6", "Shear"], ["dew", "Dew pt"], ["outlook", "Outlook"]];
+const MESO = [["cape", "CAPE"], ["cin", "CIN"], ["cap700", "Cap 700"], ["srh1", "SRH"], ["stp", "STP"], ["scp", "SCP"], ["shear6", "Shear"], ["dew", "Dew pt"], ["dome", "500 hPa"], ["outlook", "Outlook"]];
 function renderMesoBar() {
   const el = $("mesoChips");
   if (!el) return;

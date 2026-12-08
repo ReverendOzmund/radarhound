@@ -303,6 +303,8 @@ function heatWhy(A) {
 
 function nationalStory(rows) {
   const out = [];
+  const dome = typeof domeStory === "function" ? domeStory() : null;
+  if (dome) out.push(dome);
   const withT = rows.filter(r => r.t != null);
   const air = rows.filter(r => r.t850 != null).sort((a, b) => b.t850 - a.t850);
   if (air.length && air[0].t850 >= 21) {

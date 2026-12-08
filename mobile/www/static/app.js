@@ -183,7 +183,7 @@ const S = {
     motion: { dir: 60, spd: 40 }, cells: false, cellThr: 6, ltgAlertKm: 0,
     fcLayer: "wind", fcModel: "best", fcLevel: 500, fcIso: "none", ltgDensity: false, fcParticles: true, fcIsobars: false, stations: false, roads: false, fires: false, reports: true, contour: "none", rotDet: true, couplets: true, envOverlay: "none", wxw: true, watches: true, mode: null, gpu: true, seamless: true, alerts: "near", alertVoice: true, alertBom: true, alertNear: 50, townLabels: "bom", mosaic: false,
     heat: false, heatVar: "t", heatOpacity: 70, heatLabels: true, cyclones: true, alertTc: true,
-    bounds: false, briefing: false, mesonet: false, brTarget: null,
+    bounds: false, briefing: false, mesonet: false, brTarget: null, cap: false, dome: false,
   }, store.get("settings", {})),
 };
 const save = () => store.set("settings", S.settings);
@@ -1299,6 +1299,8 @@ function drawPane(p) {
   ctx.globalAlpha = 1;
   drawContours();
   drawEnvOverlay();
+  if (typeof drawCap === "function") drawCap();
+  if (typeof drawDome === "function") drawDome();
   if (typeof drawBoundaries === "function") drawBoundaries();
 
   // BoM's bitmap rings and town labels turn into big blocks when magnified: swap to sharp vector versions
@@ -1585,7 +1587,8 @@ function updateReadout() {
     : stn ? `<small>${esc(stn.name)}:</small> ${stn.t ?? "–"}° dew ${stn.td ?? "–"}°, wind ${stn.spd ?? "–"} km/h${stn.gust ? ` gust ${stn.gust}` : ""}${stn.msl ? `, ${stn.msl} hPa` : ""}`
     : S.settings.view === "both" ? satReadout(x, y) : "";
   // heat map value and cyclone details under the cursor, on top of whatever else is said
-  const extra = (typeof tcReadout === "function" ? tcReadout(x, y) : "") + (typeof heatReadout === "function" ? heatReadout(x, y) : "");
+  const extra = (typeof tcReadout === "function" ? tcReadout(x, y) : "") + (typeof heatReadout === "function" ? heatReadout(x, y) : "")
+    + (typeof capDomeReadout === "function" ? capDomeReadout(x, y) : "");
   if (extra) $("roSat").innerHTML = extra + $("roSat").innerHTML;
   const lb = liveBeamKm(x, y);
   const showBeam = (S.mode === "raw" && S.settings.view !== "sat" && v0.beam != null) || lb != null;

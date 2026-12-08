@@ -2,18 +2,18 @@
 "use strict";
 
 // ---------------------------------------------------------------- preset modes
-const BASE_MODE = { view: "radar", layout: 1, envOverlay: "none", contour: "none", cells: false, couplets: true, rotDet: true, ltgDensity: false, lightning: true, heat: false, bounds: false };
+const BASE_MODE = { view: "radar", layout: 1, envOverlay: "none", contour: "none", cells: false, couplets: true, rotDet: true, ltgDensity: false, lightning: true, heat: false, bounds: false, cap: false, dome: false };
 const MODES = [
   { id: "storm", name: "Storm watch", tag: "Live", desc: "128 km reflectivity beside Doppler wind, storm cells with arrival times, lightning, live couplets and the supercell composite contoured on top.",
     set: { radar: "home", product: "3", view: "radar", layout: 2, paneSrc: { 1: { live: "I" } }, cells: true, couplets: true, envOverlay: "scp", stations: true } },
   { id: "national", name: "National overview", tag: "Live", desc: "Every BoM radar stitched together, lightning, all-states warnings and storm cells across Australia.",
     set: { radar: "AUS", product: "N", view: "radar", layout: 1, cells: true, lightning: true } },
   { id: "chaseday", name: "Chase day", tag: "Forecast", desc: "The morning briefing from Supercell Chaser's forecast desk: the Bureau-style thunderstorm outlook on the forecast map, drylines, troughs and the low-level jet, a written discussion, a suggested target, and the briefing panel to pick your own.",
-    set: { radar: "home", view: "fc", layout: 1, fcLayer: "outlook", fcIso: "none", fcParticles: true, bounds: true, briefing: true } },
+    set: { radar: "home", view: "fc", layout: 1, fcLayer: "outlook", fcIso: "none", fcParticles: true, bounds: true, cap: true, briefing: true } },
   { id: "meso", name: "Mesoanalysis", tag: "Forecast", desc: "The current hour's storm ingredients with the boundaries on top: STP to start, and one-tap CAPE, CIN, SRH, SCP, shear and dew point along the bottom.",
-    set: { radar: "home", view: "fc", layout: 1, fcLayer: "stp", fcIso: "none", fcParticles: true, bounds: true } },
+    set: { radar: "home", view: "fc", layout: 1, fcLayer: "stp", fcIso: "none", fcParticles: true, bounds: true, cap: true } },
   { id: "heat", name: "Heat", tag: "Live", desc: "Every BoM station's temperature as one map across Australia, with who's hottest, roughly how many people are in each heat band, and why (winds from inland, the air mass overhead, cloud, humidity, sea breezes, changes coming).",
-    set: { radar: "AUS", product: "N", view: "radar", layout: 1, heat: true, heatVar: "t", lightning: false, cells: false } },
+    set: { radar: "AUS", product: "N", view: "radar", layout: 1, heat: true, heatVar: "t", dome: true, lightning: false, cells: false } },
   { id: "cyclones", name: "Cyclone watch", tag: "Live", desc: "Tropical cyclones on infrared satellite: where each one is, its track so far, the forecast track and its 60, 90 and 120 km/h wind zones, with how close it will come to home.",
     set: { radar: "AUS", product: "N", view: "both", satLayer: "ir13e", layout: 1, cyclones: true, lightning: true } },
   { id: "rotation", name: "Rotation hunt", tag: "Archive", desc: "Reflectivity, storm-relative velocity, correlation coefficient and ZDR in four panes, with mesocyclone / TVS markers and rotation contours.",
@@ -93,7 +93,7 @@ function saveCustomMode() {
   const name = prompt("Name this mode", "My mode");
   if (!name) return;
   const keys = ["view", "layout", "product", "moment", "elev", "fcLayer", "fcLevel", "fcModel", "fcIso", "fcParticles", "envOverlay", "contour",
-    "cells", "couplets", "rotDet", "lightning", "ltgDensity", "satLayer", "stations", "fires", "roads", "mosaic", "townLabels", "heat", "heatVar", "cyclones", "bounds", "briefing", "mesonet"];
+    "cells", "couplets", "rotDet", "lightning", "ltgDensity", "satLayer", "stations", "fires", "roads", "mosaic", "townLabels", "heat", "heatVar", "cyclones", "bounds", "briefing", "mesonet", "cap", "dome"];
   const set = { radar: S.settings.radar, paneSrc: JSON.parse(JSON.stringify(S.settings.paneSrc.slice(1).reduce((a, s, i) => ({ ...a, [i + 1]: s }), {}))) };
   for (const k of keys) set[k] = S.settings[k];
   const custom = store.get("customModes", []);

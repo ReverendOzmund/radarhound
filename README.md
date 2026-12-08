@@ -45,6 +45,14 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
 
 ## What's new
 
+**8 December 2026: see the cap and the heat dome**
+- **Cap** (Map tab): hatching where the cap holds storms back, heavier as it strengthens, and the cap
+  edge where storms break through first; plus a **Cap: 700 hPa temperature** forecast layer.
+- **Heat dome** (Map tab): the 5,880 m and 5,940 m lines of 500 hPa height and an H on the dome's centre;
+  plus a **Heat dome: 500 hPa height** forecast layer, and a line in the Heat panel's "why" when one
+  sits over the map. [More](#the-cap-and-the-heat-dome)
+- Android app 2.5.0.
+
 **December 2026: chase tools** (from the forecast desk and car instruments in Supercell Chaser)
 - **Chase briefing:** a thunderstorm outlook drawn like the Bureau's map, a written discussion (where and
   when storms fire, storm type and motion, hazards, boundaries, home), a suggested target, and target
@@ -54,7 +62,7 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
   Modes → **Mesoanalysis**.
 - **Mobile mesonet:** the BoM stations nearest you while you chase, with trends, cloud base, 24-hour
   charts and callouts (pressure falling quickly, wind change, outflow, dryline passing). [More](#mobile-mesonet)
-- Android app 2.4.0 has all of it in phone mode.
+- Android app 2.4.0 brought all of it to phone mode.
 
 **Earlier in December 2026**
 - **Heat map:** every BoM station across Australia as one heat map (now, feels like, today's high,
@@ -508,6 +516,28 @@ It is Radarhound's reading of one model on a 100 km grid (200 km nationally), no
 check the Bureau's thunderstorm forecast and warnings too. To stay inside Open-Meteo's free limit of
 600 grid points a minute, the briefing loads the two grids it needs first and the lifted-index and
 850 hPa grids a minute later.
+
+## The cap and the heat dome
+
+**Cap** (Map tab, on in the Chase day and Mesoanalysis modes). The cap is a warm layer of air aloft that
+stops air from the ground rising into storms. Where the model's CIN (convective inhibition) is −50 J/kg
+or stronger the map is hatched in violet, more heavily as it strengthens (solid hatching from −200).
+The dashed violet line is the cap's edge (−50 J/kg): with daytime heating, or a trough or dryline
+pushing air up, storms break through there first. The strongest capping on land is labelled. In
+Forecast view, the **Cap: 700 hPa temperature** layer is the classic gauge: 700 hPa (about 3 km up) at
+10 °C or more caps most summer days, 12 °C or more is a strong cap. The **CIN** and **Cap 700** buttons
+are on the mesoanalysis bar.
+
+**Heat dome** (Map tab, on in the Heat mode). A heat dome is a big ridge of high pressure aloft: the air
+under it sinks, warms and dries on the way down, the sky clears and storms are shut down, so the heat
+builds day after day. Radarhound draws the 5,880 m (orange) and 5,940 m (red) lines of 500 hPa height
+and puts an **H** with its height on the dome's centre. In Forecast view, **Heat dome: 500 hPa height**
+(or **500 hPa** on the mesoanalysis bar) shades the heights. With the heat map on, the Heat panel's
+"why" starts with the dome when one sits over the map. Storms often ride around a dome's edge instead.
+
+Hover (or tap) the map with either on for the CIN and the 500 hPa height at that spot. Both use the
+forecast grids Radarhound already loads: CIN from the severe-weather grid, heights and temperatures from
+the 500 and 700 hPa grids.
 
 ## Mobile mesonet
 
