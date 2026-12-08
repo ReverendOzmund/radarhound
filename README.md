@@ -53,6 +53,8 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
   tomorrow and tomorrow night in full, the rest of the week a line a day, the week's worst at a glance,
   and **read** to hear it. 🗒 **Forecast** above the map. [More](#radarhound-forecast)
 - Fixed: the "Read me today" button did nothing since the Briefing button arrived (they shared a name).
+- **Linux desktop app:** one command adds a Radarhound icon to the app menu and desktop that starts the
+  server and opens Radarhound in its own window. [How](#pc-windows-macos-linux)
 - Android app 2.6.0.
 
 **8 December 2026: see the cap and the heat dome**
@@ -181,6 +183,25 @@ Open the server in Safari, tap Share, then **Add to Home Screen**. Radarhound op
 Install Docker Desktop, unzip Radarhound, then in the Radarhound folder run `docker compose up -d --build` and
 open `http://localhost:8686`. In Chrome or Edge, the install icon in the address bar turns it into a
 desktop app window.
+
+**Linux desktop app (Bazzite, Fedora, SteamOS, Ubuntu, Mint, Arch):** one command puts a Radarhound icon in
+your app menu and on your desktop. It builds the server with Podman (or Docker), and the icon starts the
+server if it isn't running and opens Radarhound in its own window:
+
+```
+cd ~ && git clone https://github.com/ReverendOzmund/radarhound.git && ~/radarhound/desktop/install-linux.sh
+```
+
+- Its own window needs a Chromium-type browser (Chromium, Chrome, Brave, Edge or Vivaldi, normal or
+  Flatpak); with only Firefox it opens as a tab. On Bazzite: `flatpak install -y flathub org.chromium.Chromium`
+- Right-click the icon for **Update Radarhound**, **Stop the server** and **Server log**, or use
+  `radarhound update`, `radarhound stop`, `radarhound logs` in a terminal.
+- The server keeps running when you close the window, so the phone app and alerts keep working, and it
+  starts again after a reboot once you log in. To have it start at boot before you log in:
+  `sudo loginctl enable-linger $USER`
+- For the phone app to reach it, open the port: `sudo firewall-cmd --permanent --add-port=8686/tcp && sudo firewall-cmd --reload`
+  (Bazzite and Fedora), then use `http://<the PC's IP>:8686` (`hostname -I` shows the IP).
+- Remove the icons with `~/radarhound/desktop/install-linux.sh --uninstall` (your data stays).
 
 ### Rebuilding the Android app yourself (optional)
 A ready-built APK is in `app/static/downloads/radarhound.apk` (and on the
