@@ -2009,6 +2009,89 @@ async def delete_report(rid: str):
     return {"reports": REPORTS}
 
 
+@app.patch("/api/reports/{rid}")
+async def edit_report(rid: str, request: Request):
+    """Change a sighting afterwards: its type, hail size and note, and which photos it keeps.
+    "keep" lists the photo numbers to keep (1 = first) in the order wanted, "add" new JPEG data URLs; up to 6 in all.
+    Where and when it was aren't editable: the saved radar frame and forecast numbers belong to them."""
+    try:
+        if int(request.headers.get("content-length") or 0) > SIGHTING_BODY_MAX:
+            raise HTTPException(413, "too big: photos are shrunk before sending, this one wasn't")
+    except ValueError:
+        raise HTTPException(400, "bad request")
+    raw_body = b""
+    async for chunk in request.stream():
+        raw_body += chunk
+        if len(raw_body) > SIGHTING_BODY_MAX:
+            raise HTTPException(413, "too big: photos are shrunk before sending, this one wasn't")
+    try:
+        body = json.loads(raw_body)
+    except ValueError:
+        raise HTTPException(400, "not JSON")
+    if not isinstance(body, dict) or not _RID_RE.fullmatch(rid):
+        raise HTTPException(400, "bad request")
+    upd = {}
+    if "kind" in body:
+        upd["kind"] = str(body["kind"]) if str(body["kind"]) in SIGHTING_KINDS else "other"
+    if "note" in body:
+        upd["note"] = str(body.get("note") or "")[:200]
+    if "size" in body:
+        try:
+            size = float(body["size"]) if body["size"] not in (None, "") else None
+        except (TypeError, ValueError):
+            raise HTTPException(400, "hail size must be a number")
+        if size is not None and not (math.isfinite(size) and 0 <= size <= 300):
+            raise HTTPException(400, "hail size out of range")
+        upd["size"] = size
+    keep, add = body.get("keep"), body.get("add") or []
+    if keep is not None and not (isinstance(keep, list) and all(isinstance(n, int) and 1 <= n <= SIGHTING_PHOTOS_MAX for n in keep)
+                                 and len(set(keep)) == len(keep)):
+        raise HTTPException(400, "keep: a list of photo numbers")
+    if not isinstance(add, list):
+        raise HTTPException(400, "add: a list of photos")
+    import base64
+    new_bytes = []
+    for photo in add:
+        if not (isinstance(photo, str) and photo.startswith("data:image/jpeg;base64,")):
+            raise HTTPException(400, "photo must be a JPEG")
+        try:
+            pb = base64.b64decode(photo.split(",", 1)[1], validate=True)
+        except Exception:
+            raise HTTPException(400, "photo isn't valid base64")
+        if len(pb) > 3 * 1048576 or pb[:3] != b"\xff\xd8\xff":
+            raise HTTPException(400, "photo must be a JPEG under 3 MB")
+        new_bytes.append(pb)
+    async with _report_lock:
+        rep_ = next((r for r in REPORTS if r.get("id") == rid), None)
+        if not rep_:
+            raise HTTPException(404, "no such sighting")
+        had = int(rep_.get("photos") or 1) if rep_.get("photo") else 0
+        if keep is not None or new_bytes:
+            kept = [n for n in (keep if keep is not None else range(1, had + 1)) if n <= had]
+            if len(kept) + len(new_bytes) > SIGHTING_PHOTOS_MAX:
+                raise HTTPException(400, f"up to {SIGHTING_PHOTOS_MAX} photos")
+
+            def rewrite():
+                old = [(SIGHTINGS / _photo_name(rid, n)) for n in kept]
+                pics = [f.read_bytes() for f in old if f.exists()] + new_bytes
+                for i, pb in enumerate(pics):
+                    write_atomic(SIGHTINGS / _photo_name(rid, i + 1), pb)
+                for n in range(len(pics) + 1, SIGHTING_PHOTOS_MAX + 1):
+                    (SIGHTINGS / _photo_name(rid, n)).unlink(missing_ok=True)
+                return len(pics)
+            n = await run_in_threadpool(rewrite)
+            if n:
+                rep_["photo"], rep_["photos"] = True, n
+            else:
+                rep_.pop("photo", None); rep_.pop("photos", None)
+            rep_["pv"] = int(rep_.get("pv") or 0) + 1      # the pictures changed: pages fetch them again
+        rep_.update(upd)
+        if rep_.get("kind") != "hail":
+            rep_["size"] = None
+        save_settings()
+    return {"reports": REPORTS, "id": rid}
+
+
 @app.get("/api/reports/{rid}/{what}")
 async def report_file(rid: str, what: str):
     m = re.fullmatch(r"photo([2-9])?", what)

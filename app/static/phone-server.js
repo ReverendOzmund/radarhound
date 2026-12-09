@@ -1052,6 +1052,43 @@ const WXP = (() => {
             throw httpError(507, "the phone's storage is full");
           }
           if (ep === "reports") { snapshotSighting(item, /^IDR\w{2,5}$/.test(body.pid || "") ? body.pid : null).then(() => window.dispatchEvent(new Event("radarhound-sightings"))); return json({ reports: S_.get(), id: item.id }); }
+        } else if (method === "PATCH" && ep === "reports" && parts[2]) {      // edit a sighting: as the server's edit_report
+          const id = decodeURIComponent(parts[2]), list = S_.get(), item = list.find(x => x.id === id);
+          if (!item) throw httpError(404, "no such sighting");
+          const KINDS_OK = ["thunderstorm", "dustdevil", "funnel", "tornado", "hail", "wind", "rain", "lightning", "wallcloud", "shelf", "other"];
+          const upd = {};
+          if ("kind" in body) upd.kind = KINDS_OK.includes(body.kind) ? body.kind : "other";
+          if ("note" in body) upd.note = String(body.note || "").slice(0, 200);
+          if ("size" in body) {
+            const size = body.size == null || body.size === "" ? null : +body.size;
+            if (size != null && !(size >= 0 && size <= 300)) throw httpError(400, "hail size out of range");
+            upd.size = size;
+          }
+          const keep = body.keep, add = Array.isArray(body.add) ? body.add : [];
+          if (keep != null && !(Array.isArray(keep) && keep.every(n => Number.isInteger(n) && n >= 1 && n <= 6) && new Set(keep).size === keep.length)) throw httpError(400, "keep: a list of photo numbers");
+          if (add.some(p => !(typeof p === "string" && p.startsWith("data:image/jpeg;base64,") && p.length < 4.2e6))) throw httpError(400, "photo must be a JPEG under 3 MB");
+          const had = item.photo ? (item.photos || 1) : 0;
+          if (keep != null || add.length) {
+            const kept = (keep != null ? keep : Array.from({ length: had }, (_, i) => i + 1)).filter(n => n <= had);
+            if (kept.length + add.length > 6) throw httpError(400, "up to 6 photos");
+            const pics = [];
+            for (const n of kept) {
+              const hit = await sightFile(id, `photo${n > 1 ? n : ""}`);
+              if (hit) pics.push(await hit.arrayBuffer());
+            }
+            for (const p of add) pics.push(dataUrlBuf(p));
+            let saved = 0;
+            for (const buf of pics) {
+              try { await sightFile(id, `photo${saved ? saved + 1 : ""}`, { buf, type: "image/jpeg" }); saved++; } catch { break; }
+            }
+            for (let n = saved + 1; n <= 6; n++) await sightFile(id, `photo${n > 1 ? n : ""}`, null);
+            if (saved) { item.photo = true; item.photos = saved; } else { delete item.photo; delete item.photos; }
+            item.pv = (item.pv || 0) + 1;
+          }
+          Object.assign(item, upd);
+          if (item.kind !== "hail") item.size = null;
+          S_.set(list);
+          return json({ reports: S_.get(), id });
         } else if (method === "DELETE") {
           const id = decodeURIComponent(parts[2]);
           S_.set(S_.get().filter(x => x.id !== id));

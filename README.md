@@ -53,7 +53,8 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
   thunderstorm warnings for 3 storms near you" alert that updates, instead of a notification per cell.
   Alerts no longer repeat after a server restart, and Bureau warnings keep the same ID as they're reissued.
 - **Rain nowcast for country towns** up to 230 km from a radar (it used the 128 km loop only before).
-- **Sightings:** up to 6 photos each (tap one for full size) and a **Thunderstorm** category.
+- **Sightings:** up to 6 photos each (tap one for full size), a **Thunderstorm** category, and **edit**
+  in the sightings log to change the type, hail size or note and add or remove photos.
 - **Android app 2.8.0, signed with a new key:** uninstall the old app once, then install 2.8.0 (Android
   says "App not installed" if you try to put it over the old one). You'll enter your server and home again.
   Later updates install over the top as usual.
@@ -430,6 +431,10 @@ hail, wind damage, heavy rain, lightning damage, wall cloud, shelf cloud or anyt
   frame; **Export CSV** gives one row per sighting for a spreadsheet. `GET /api/reports.csv` is the same
   file from the server. Sightings show on the map for 24 hours, and all except dust devils count as
   storm reports in the warning verification log.
+- **Edit** (in the log) changes the type, hail size and note, and removes or adds photos (up to 6). Where
+  and when stay as logged, because the saved radar frame and forecast numbers belong to them; to move
+  one, delete it and log it again. `PATCH /api/reports/{id}` with `kind`, `note`, `size`, `keep` (photo
+  numbers to keep, in order) and `add` (new JPEG data URLs).
 
 Files live in the data volume under `sightings/`; the list itself is in `settings.json`.
 

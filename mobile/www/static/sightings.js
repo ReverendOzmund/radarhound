@@ -277,6 +277,7 @@ function sightCsv() {
 function renderSightings() {
   const list = $("sightList");
   if (!list || $("sightDlg").hidden) return;
+  if (list.querySelector(".sight-edit")) return;       // don't wipe a sighting that's being edited (a refresh comes after)
   const all = (S.reports || []).filter(r => !Number.isNaN(+new Date(r.t))).sort((a, b) => +new Date(b.t) - +new Date(a.t));
   for (const [k, u] of SIGHT.urls) if (!all.some(r => k.startsWith(r.id + "/"))) { URL.revokeObjectURL(u); SIGHT.urls.delete(k); }      // pictures of deleted sightings
   const queued = store.get("sightQueue", []).length;
@@ -294,7 +295,7 @@ function renderSightings() {
       <header><b style="color:${(REPORT_STYLE[r.kind] || REPORT_STYLE.other)[0]}">${esc(REPORT_KINDS[r.kind] || r.kind)}${r.size ? ` ${esc(r.size)} mm` : ""}</b>
         <span>${fmtDate ? `${fmtDate.format(t)} ${fmtTime.format(t)}` : esc(t.toLocaleString())}</span>
         <span class="dim">${h ? `${h.dist.toFixed(h.dist < 10 ? 1 : 0)} km ${compass(h.brg)} of ${esc(home.name)}` : ""}${seen ? `, seen from ${seen.dist.toFixed(1)} km away` : ""}</span>
-        <button class="link-btn" data-act="show">show on map</button><button class="link-btn" data-act="del">delete</button></header>
+        <button class="link-btn" data-act="show">show on map</button><button class="link-btn" data-act="edit">edit</button><button class="link-btn" data-act="del">delete</button></header>
       ${r.note ? `<div>${esc(r.note)}</div>` : ""}
       ${chips ? `<div class="sight-env">${chips}</div>` : `<div class="dim">${Date.now() - parseInt(String(r.id).slice(1), 10) < 3 * 60e3 ? "Saving the forecast numbers for this spot…" : "No forecast numbers were saved with this one."}</div>`}
       ${rad ? `<div class="dim">Radar: ${esc(rad.radar || rad.pid)} ${rad.km || ""} km, frame ${fmtTime ? fmtTime.format(new Date(rad.frame)) : ""}${rad.range_km != null ? `, ${Math.round(rad.range_km)} km from the radar, beam ${beamShort(rad.beam_km)}` : ""}.${rad.beam_km >= BEAM_NOTE_KM ? " Too high to see near the ground there." : ""}</div>` : ""}
@@ -310,6 +311,7 @@ function renderSightings() {
       const d = await fetch(`/api/reports/${encodeURIComponent(id)}`, { method: "DELETE" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
       if (d && Array.isArray(d.reports)) { S.reports = d.reports; renderSightings(); draw(); } else toast("Couldn't delete it right now.");
     };
+    el.querySelector('[data-act="edit"]').onclick = () => { if (r) sightEdit(el, r); };
     el.querySelector('[data-act="show"]').onclick = () => {
       if (!S.radar || !r) { toast("The map isn't ready yet."); return; }
       const [x, y] = latLonToKm(r.lat, r.lon);
@@ -333,17 +335,80 @@ function renderSightings() {
     });
     el.querySelectorAll("img[data-file]").forEach(async img => {      // through fetch, so it works with a password and in phone mode
       const key = `${id}/${img.dataset.file}`;
-      // the radar frame can be replaced by a later one, so its picture is kept per frame time
-      const ver = img.dataset.file === "radar" && r && r.radar ? `${key}@${r.radar.frame}` : key;
+      // the radar frame can be replaced by a later one, and photos by an edit, so pictures are kept per version
+      const isRadar = img.dataset.file === "radar";
+      const tag = isRadar ? (r && r.radar ? r.radar.frame : "") : `p${(r && r.pv) || 0}`;
+      const ver = `${key}@${tag}`;
       if (SIGHT.urls.has(ver)) { img.src = SIGHT.urls.get(ver); return; }
       try {
-        const b = await fetch(`/api/reports/${encodeURIComponent(id)}/${img.dataset.file}${ver !== key ? `?f=${encodeURIComponent(r.radar.frame)}` : ""}`).then(x => (x.ok ? x.blob() : null));
+        const b = await fetch(`/api/reports/${encodeURIComponent(id)}/${img.dataset.file}?v=${encodeURIComponent(tag)}`).then(x => (x.ok ? x.blob() : null));
         if (!b) { img.closest("figure").remove(); return; }
         for (const [k, u] of SIGHT.urls) if (k.startsWith(key + "@")) { URL.revokeObjectURL(u); SIGHT.urls.delete(k); }
         const u = URL.createObjectURL(b); SIGHT.urls.set(ver, u); img.src = u;
       } catch { const fg = img.closest("figure"); if (fg) fg.remove(); }
     });
   });
+}
+// ---------------------------------------------------------------- edit a sighting: type, hail size, note, photos
+// Where and when stay as logged: the saved radar frame and forecast numbers belong to them.
+function sightEdit(el, r) {
+  if (el.querySelector(".sight-edit")) return;
+  const pics = [...el.querySelectorAll('.sight-pics img[data-file^="photo"]')].map((img, i) => ({ n: i + 1, src: img.src, keep: true }));
+  const f = document.createElement("div");
+  f.className = "sight-edit";
+  f.innerHTML = `<div class="se-row"><label>Type <select class="se-kind">${Object.entries(REPORT_KINDS).map(([k, n]) => `<option value="${k}"${k === r.kind ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+      <label class="se-sizew">Hail size <input class="se-size" type="number" min="0" max="300" step="1" inputmode="numeric" value="${r.size != null ? esc(r.size) : ""}"> mm</label></div>
+    <label class="se-notew">Note <input class="se-note" type="text" maxlength="200" value="${esc(r.note || "")}"></label>
+    <div class="se-pics"></div>
+    <label class="se-addw">Add photos <small class="dim se-room"></small><input class="se-add" type="file" accept="image/*" multiple></label>
+    <div class="se-act"><button type="button" class="tbtn se-save">Save changes</button><button type="button" class="tbtn se-cancel">Cancel</button></div>`;
+  const kind = f.querySelector(".se-kind"), sizeW = f.querySelector(".se-sizew"), add = f.querySelector(".se-add"), room = f.querySelector(".se-room");
+  const showSize = () => { sizeW.hidden = kind.value !== "hail"; };
+  const kept = () => pics.filter(p => p.keep).length;
+  const showRoom = () => {
+    const left = 6 - kept(), picked = add.files.length;
+    room.textContent = picked > left ? `(only ${left} more fit: remove some or pick fewer)` : `(${picked ? `${picked} picked, ` : ""}${left - picked} more fit)`;
+    add.disabled = left <= 0 && !picked;
+  };
+  const drawPics = () => {
+    const box = f.querySelector(".se-pics");
+    box.innerHTML = pics.map((p, i) => `<figure class="${p.keep ? "" : "gone"}"><img alt="Photo ${p.n}" src="${p.src || ""}"><button type="button" class="tbtn" data-i="${i}">${p.keep ? "Remove" : "Keep"}</button></figure>`).join("");
+    box.querySelectorAll("button[data-i]").forEach(b => { b.onclick = () => { const p = pics[+b.dataset.i]; p.keep = !p.keep; drawPics(); showRoom(); }; });
+  };
+  kind.onchange = showSize; add.onchange = showRoom;
+  showSize(); drawPics(); showRoom();
+  const hide = [...el.children].filter(c => c.tagName !== "HEADER");
+  hide.forEach(c => { c.hidden = true; });
+  el.appendChild(f);
+  const done = () => { f.remove(); hide.forEach(c => { c.hidden = false; }); };
+  f.querySelector(".se-cancel").onclick = () => { done(); renderSightings(); };
+  f.querySelector(".se-save").onclick = async () => {
+    const btn = f.querySelector(".se-save");
+    const files = [...add.files];
+    if (kept() + files.length > 6) { toast("Up to 6 photos per sighting: remove some or pick fewer."); return; }
+    const size = f.querySelector(".se-size").value.trim();
+    if (kind.value === "hail" && size !== "" && !(+size >= 0 && +size <= 300)) { toast("Hail size is in millimetres, 0 to 300."); return; }
+    btn.disabled = true; btn.textContent = files.length ? "Sending photos…" : "Saving…";
+    const body = { kind: kind.value, note: f.querySelector(".se-note").value.trim(), size: kind.value === "hail" && size !== "" ? +size : null };
+    if (files.length || pics.some(p => !p.keep)) {
+      body.keep = pics.filter(p => p.keep).map(p => p.n);
+      body.add = [];
+      for (const file of files) {
+        try { body.add.push(await sightShrink(file)); } catch { toast(`Couldn't read ${esc(file.name)}: saving without it.`); }
+      }
+    }
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000 + 30000 * ((body.add || []).length));
+    let res = null;
+    try { res = await fetch(`/api/reports/${encodeURIComponent(r.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal }); }
+    catch { /* offline */ } finally { clearTimeout(timer); }
+    const d = res && res.ok ? await res.json().catch(() => null) : null;
+    if (d && Array.isArray(d.reports)) { done(); S.reports = d.reports; renderSightings(); draw(); toast("Sighting updated."); return; }
+    btn.disabled = false; btn.textContent = "Save changes";
+    toast(res && res.status === 413 ? "Those photos are too big to send in one go: add fewer at a time."
+      : res && res.status === 404 ? "That sighting isn't on the server any more."
+      : res ? "That change wasn't accepted. Nothing was changed." : "Couldn't reach Radarhound: nothing was changed. Try again when you're connected.", 7000);
+  };
+  kind.focus();
 }
 function openSightings() { SIGHT.shown = 12; $("sightDlg").hidden = false; renderSightings(); loadReports(); $("sightClose").focus(); }
 function closeSightings() {
