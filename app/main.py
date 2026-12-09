@@ -112,6 +112,25 @@ DATA = Path(os.getenv("DATA_DIR", "/data"))
 FRAMES = DATA / "frames"
 LAYERS = DATA / "layers"
 STATIC = Path(__file__).parent / "static"
+# ---------------------------------------------------------------- version and update check
+# app/static/version.json is the one place the version lives: the server reads it, phone mode carries it,
+# and every Radarhound server checks the copy on GitHub's main branch to say when a new version is out.
+try:
+    VERSION_INFO = json.loads((STATIC / "version.json").read_text())
+except (OSError, ValueError):
+    VERSION_INFO = {"version": "0", "app": "0"}
+UPDATE_URL = os.getenv("UPDATE_URL", "https://raw.githubusercontent.com/ReverendOzmund/radarhound/main/app/static/version.json")
+UPDATE_CHECK = os.getenv("UPDATE_CHECK", "on").lower() not in ("off", "0", "false", "no")
+INSTALL_KIND = os.getenv("RADARHOUND_INSTALL", "docker")      # "desktop" from the Linux desktop installer
+LATEST = {"info": None, "checked": None, "error": None}
+
+
+def _ver(v):
+    """'2.10.1' -> (2, 10, 1); anything unreadable sorts first."""
+    try:
+        return tuple(int(x) for x in str(v).split("-")[0].split("."))
+    except ValueError:
+        return (0,)
 # heat map: each station's temperature over the last 30 hours (for "change since yesterday")
 HEAT_HISTORY = os.getenv("HEAT_HISTORY", "on").lower() not in ("0", "off", "false", "no")
 HEAT_HIST = heat.History(DATA / "heat_history.json")
@@ -590,6 +609,7 @@ async def lifespan(app):
         asyncio.create_task(voice_bg()),
         *( [asyncio.create_task(national.run(app.state.http, BOM, FRAMES, NATIONAL_POLL, radar_listing, SITES))] if NATIONAL else []),
         asyncio.create_task(poller()),
+        *([asyncio.create_task(update_checker())] if UPDATE_CHECK else []),
         *( [asyncio.create_task(bomwarn.run(DATA, warning_feeds, ftp_ok=lambda: time.time() >= _ftp_down_until))] if RADAR_SOURCE != "web" else []),
         asyncio.create_task(lightning.collector(app.state.strikes, lightning_centres)),
         asyncio.create_task(sightings_backfill()),
@@ -2718,6 +2738,35 @@ LAYERS.mkdir(parents=True, exist_ok=True)
 app.mount("/frames", StaticFiles(directory=FRAMES), name="frames")
 app.mount("/layers", StaticFiles(directory=LAYERS), name="layers")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+async def update_checker():
+    """Look at GitHub's version.json a minute after start, then every 6 hours."""
+    await asyncio.sleep(60)
+    while True:
+        try:
+            r = await app.state.http.get(UPDATE_URL, timeout=20)
+            r.raise_for_status()
+            info = r.json()
+            if not isinstance(info, dict) or "version" not in info:
+                raise ValueError("no version in it")
+            LATEST.update(info={k: info.get(k) for k in ("version", "app", "date", "notes")}, error=None)
+            if _ver(info["version"]) > _ver(VERSION_INFO.get("version")):
+                log.info("Radarhound %s is out (this server runs %s)", info["version"], VERSION_INFO.get("version"))
+        except Exception as e:
+            LATEST["error"] = str(e) or type(e).__name__
+        LATEST["checked"] = datetime.now(timezone.utc).isoformat()
+        await asyncio.sleep(6 * 3600)
+
+
+@app.get("/api/version")
+async def get_version():
+    """This server's version, the app version it hands out, and the newest on GitHub (checked every 6 h)."""
+    latest = LATEST["info"]
+    return {"version": VERSION_INFO.get("version"), "app": VERSION_INFO.get("app"), "install": INSTALL_KIND,
+            "latest": latest, "checked": LATEST["checked"], "check": UPDATE_CHECK,
+            "update": bool(latest and _ver(latest.get("version")) > _ver(VERSION_INFO.get("version"))),
+            "notes": VERSION_INFO.get("notes")}
 
 
 @app.get("/app")

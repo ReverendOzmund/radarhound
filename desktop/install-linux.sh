@@ -54,7 +54,7 @@ cat >> "$BIN" <<'LAUNCHER'
 say() { command -v notify-send >/dev/null 2>&1 && notify-send -a Radarhound -i radarhound "Radarhound" "$1"; echo "$1"; }
 running() { [ "$("$ENGINE" inspect -f '{{.State.Running}}' radarhound 2>/dev/null)" = "true" ]; }
 create() {
-  "$ENGINE" run -d --name radarhound --restart=always -p 8686:8686 -v radarhound-data:/data -e TZ_NAME="$TZ_NAME" radarhound >/dev/null
+  "$ENGINE" run -d --name radarhound --restart=always -p 8686:8686 -v radarhound-data:/data -e TZ_NAME="$TZ_NAME" -e RADARHOUND_INSTALL=desktop radarhound >/dev/null
 }
 start() {
   running && return 0
@@ -143,7 +143,7 @@ fi
 
 # ---------------------------------------------------------------- start the new build (replacing any older container)
 "$ENGINE" rm -f radarhound >/dev/null 2>&1 || true
-"$ENGINE" run -d --name radarhound --restart=always -p 8686:8686 -v radarhound-data:/data -e TZ_NAME="$TZ_NAME" radarhound >/dev/null
+"$ENGINE" run -d --name radarhound --restart=always -p 8686:8686 -v radarhound-data:/data -e TZ_NAME="$TZ_NAME" -e RADARHOUND_INSTALL=desktop radarhound >/dev/null
 
 # ---------------------------------------------------------------- keep the server running across reboots
 if [ "$ENGINE" = podman ]; then

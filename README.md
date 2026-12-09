@@ -45,6 +45,17 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
 
 ## What's new
 
+**9 December 2026: update notices, calmer storm alerts, more photos**
+- 🔔 **Update notices:** when a new version is out, the page shows a bar at the bottom with what's new
+  and the exact command to update your server. The Android app gets an "App updates" notification and a
+  Download button. From this version on, nobody has to watch GitHub. [More](#update-notices)
+- **One alert per storm cluster:** a big storm that splits into several cells now gives one "Severe
+  thunderstorm warnings for 3 storms near you" alert that updates, instead of a notification per cell.
+  Alerts no longer repeat after a server restart, and Bureau warnings keep the same ID as they're reissued.
+- **Rain nowcast for country towns** up to 230 km from a radar (it used the 128 km loop only before).
+- **Sightings:** up to 6 photos each (tap one for full size) and a **Thunderstorm** category.
+- Android app 2.8.0.
+
 **8 December 2026: the satellite viewer**
 - 🛰 **Sat viewer** above the map: full screen Himawari loops like the Bureau's Satellite Viewer, from the
   same images: Day + Night true colour, Visible, Infrared, Infrared + Zehr and **Lightning**, every
@@ -819,6 +830,20 @@ names changed, so copy your saved data (home, radars, history) into the new volu
 
 (`docker volume ls` shows the old volume's exact name if yours differs.) The Android app is a new app
 (au.radarhound.app): install it, then uninstall the old wxdeck app.
+
+### Update notices
+
+Radarhound checks GitHub every 6 hours for a newer version. When there is one, the page shows a bar at
+the bottom: **What's new and how to update** lists the changes and the exact command for your kind of
+install, with a Copy button. **Later** hides it for 3 days.
+
+The Android app checks twice a day and posts an **App updates** notification when a newer app is out;
+tap it (or **Download** in the bar) to get the new APK. It installs over the old one and keeps your
+settings. In phone mode the app checks GitHub itself.
+
+Only a small `version.json` is fetched from GitHub; nothing about you or your server is sent. To turn
+it off, add `UPDATE_CHECK: "off"` under `environment:` in `docker-compose.yml`. `UPDATE_URL` points it at
+another `version.json` (a fork, say).
 
 ## Disk use
 Your own radars keep RETENTION_HOURS of frames. Radars followed only for storms or the seamless map

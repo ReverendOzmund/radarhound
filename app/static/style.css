@@ -783,3 +783,22 @@ body.sv-open { overflow: hidden; }
 .sv-right select#svLtgWin[hidden] { display: none; }
 .sv-ltginfo { position: absolute; left: 50%; transform: translateX(-50%); bottom: 112px; background: rgba(15, 26, 32, .88); border: 1px solid rgba(255, 225, 74, .5); border-radius: 14px; padding: 3px 12px; font-family: var(--num); font-size: 13px; color: #ffe14a; white-space: nowrap; pointer-events: none; }
 @media (max-width: 700px) { .sv-ltginfo { bottom: 150px; font-size: 12px; white-space: normal; text-align: center; width: 90%; } }
+
+/* ---------------------------------------------------------------- update notice */
+.upd-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  max-width: min(720px, calc(100vw - 16px)); background: var(--panel); border: 1px solid rgba(242, 169, 59, .6); border-radius: 12px; padding: 10px 12px 10px 16px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .5); }
+.upd-txt small { color: var(--dim); }
+.upd-act { display: flex; gap: 8px; margin-left: auto; }
+.upd-go { background: var(--amber); color: #1a1207; border: 0; border-radius: 8px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
+.upd-later { background: transparent; color: var(--dim); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.upd-dlg .help-card { max-width: 760px; }
+.upd-dlg h3 { margin: 14px 0 6px; font-size: 15px; }
+.upd-dlg ul { margin: 0 0 4px 18px; }
+.upd-cmd { position: relative; margin: 8px 0; }
+.upd-cmd small { color: var(--dim); display: block; margin-bottom: 3px; }
+.upd-cmd pre { white-space: pre-wrap; word-break: break-all; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 74px 9px 10px; margin: 0; font-size: 12.5px; }
+.upd-cmd .upd-copy { position: absolute; right: 6px; bottom: 6px; }
+.upd-x { background: transparent; border: 0; color: var(--dim); font-size: 22px; cursor: pointer; margin-left: auto; }
+@media (max-width: 640px) { .upd-bar { bottom: 10px; } .upd-act { margin-left: 0; } }
+.upd-dlg { z-index: 85; } .upd-dlg .help-card { max-height: 88vh; overflow-y: auto; }

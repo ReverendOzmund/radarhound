@@ -933,6 +933,14 @@ const WXP = (() => {
     const E = window.WXP_ENGINE;
     switch (ep) {
       case "config": return json(await config());
+      case "version": {        // phone mode: this app's own version against GitHub's (checked every 6 hours)
+        const mine = await cached("ver|own", 864e5, () => origFetch("/static/version.json").then(r => r.json())).catch(() => ({ version: "0", app: "0" }));
+        const latest = await cached("ver|gh", 6 * 3600e3, () => http("https://raw.githubusercontent.com/ReverendOzmund/radarhound/main/app/static/version.json", "json"), 30 * 60e3).catch(() => null);
+        const v = x => String(x || "0").split(".").map(n => parseInt(n, 10) || 0);
+        const newer = (a, b) => { const x = v(a), y = v(b); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+        return json({ version: mine.version, app: mine.app, install: "phone", latest, update: !!(latest && newer(latest.app, mine.app)),
+          apk_url: "https://github.com/ReverendOzmund/radarhound/raw/main/app/static/downloads/radarhound.apk" });
+      }
       case "frames": return json(await framesList(parts[2], +q.get("hours") || 1));
       case "loop": {
         const names = (q.get("names") || "").split(",").filter(Boolean);

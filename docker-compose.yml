@@ -61,6 +61,9 @@ services:
       LIGHTNING: "on"
       LIGHTNING_RADIUS_KM: "800"
       LIGHTNING_RETENTION_DAYS: "30"
+      # Says on the page (and in the app) when a newer Radarhound is out. Fetches a small version.json
+      # from GitHub every 6 hours; nothing about you is sent. "off" to turn it off.
+      UPDATE_CHECK: "on"
 
 volumes:
   radarhound-data:

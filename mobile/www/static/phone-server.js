@@ -663,6 +663,7 @@ const WXP = (() => {
       return c.match(key);
     } catch { return null; }
   };
+  const sightFiles = id => { for (const w of ["radar", "photo", "photo2", "photo3", "photo4", "photo5", "photo6"]) sightFile(id, w, null); };      // all of a sighting's files
   const kmBetween = (la1, lo1, la2, lo2) => Math.hypot((la1 - la2) * KM, (lo1 - lo2) * KM * Math.cos((la1 + la2) / 2 * Math.PI / 180));      // as the server's _km
   // returns false when a fetch failed (offline or the source is busy), true otherwise
   async function snapshotSighting(item, pidHint, envOnly = false) {
@@ -701,7 +702,7 @@ const WXP = (() => {
         if (env && env.temp != null) { for (const k of Object.keys(env)) if (env[k] == null) delete env[k]; patch.env = env; }
       }
     } catch { ok = false; /* offline: logged without the model environment for now */ }
-    if (!S_.get().some(x => x.id === item.id)) { sightFile(item.id, "radar", null); sightFile(item.id, "photo", null); return ok; }      // deleted meanwhile
+    if (!S_.get().some(x => x.id === item.id)) { sightFiles(item.id); return ok; }      // deleted meanwhile
     if (Object.keys(patch).length) S_.set(S_.get().map(x => (x.id === item.id ? { ...x, ...patch } : x)));
     return ok;
   }
@@ -932,6 +933,14 @@ const WXP = (() => {
     const E = window.WXP_ENGINE;
     switch (ep) {
       case "config": return json(await config());
+      case "version": {        // phone mode: this app's own version against GitHub's (checked every 6 hours)
+        const mine = await cached("ver|own", 864e5, () => origFetch("/static/version.json").then(r => r.json())).catch(() => ({ version: "0", app: "0" }));
+        const latest = await cached("ver|gh", 6 * 3600e3, () => http("https://raw.githubusercontent.com/ReverendOzmund/radarhound/main/app/static/version.json", "json"), 30 * 60e3).catch(() => null);
+        const v = x => String(x || "0").split(".").map(n => parseInt(n, 10) || 0);
+        const newer = (a, b) => { const x = v(a), y = v(b); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+        return json({ version: mine.version, app: mine.app, install: "phone", latest, update: !!(latest && newer(latest.app, mine.app)),
+          apk_url: "https://github.com/ReverendOzmund/radarhound/raw/main/app/static/downloads/radarhound.apk" });
+      }
       case "frames": return json(await framesList(parts[2], +q.get("hours") || 1));
       case "loop": {
         const names = (q.get("names") || "").split(",").filter(Boolean);
@@ -1002,7 +1011,7 @@ const WXP = (() => {
         if (method === "POST") {
           const lat = +body.lat, lon = +body.lon;
           if (ep !== "cases" && (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)) throw httpError(400, "lat/lon out of range");
-          const KINDS_OK = ["dustdevil", "funnel", "tornado", "hail", "wind", "rain", "lightning", "wallcloud", "shelf", "other"];
+          const KINDS_OK = ["thunderstorm", "dustdevil", "funnel", "tornado", "hail", "wind", "rain", "lightning", "wallcloud", "shelf", "other"];
           let size = null, when = null;
           if (ep === "reports") {
             size = body.size == null || body.size === "" ? null : +body.size;
@@ -1010,7 +1019,9 @@ const WXP = (() => {
             const ts = String(body.t || new Date().toISOString());
             when = new Date(/Z$|[+-]\d\d:?\d\d$/.test(ts) ? ts : ts + "Z");          // no zone given: UTC, as the server reads it
             if (isNaN(+when)) throw httpError(400, "need lat, lon, kind");
-            if (body.photo != null && body.photo !== "" && !(typeof body.photo === "string" && body.photo.startsWith("data:image/jpeg;base64,") && body.photo.length < 4.2e6))
+            var pics = Array.isArray(body.photos) ? body.photos : body.photo != null && body.photo !== "" ? [body.photo] : [];
+            if (pics.length > 6) throw httpError(400, "up to 6 photos");
+            if (pics.some(p => !(typeof p === "string" && p.startsWith("data:image/jpeg;base64,") && p.length < 4.2e6)))
               throw httpError(400, "photo must be a JPEG under 3 MB");
           }
           const item = ep === "spots" ? { name: String(body.name || "Spot").slice(0, 40), lat: +lat.toFixed(4), lon: +lon.toFixed(4) }
@@ -1027,22 +1038,24 @@ const WXP = (() => {
             if (body.olat != null && body.olat !== "" && body.olon != null && body.olon !== "" && Math.abs(+body.olat) <= 90 && Math.abs(+body.olon) <= 180) { item.olat = +(+body.olat).toFixed(4); item.olon = +(+body.olon).toFixed(4); }
             if (["gps", "pin", "home", "map"].includes(body.src)) item.src = body.src;
             if (body.acc != null && body.acc !== "" && isFinite(+body.acc) && +body.acc >= 0) item.acc = Math.round(Math.min(+body.acc, 1e6));
-            if (typeof body.photo === "string" && body.photo.startsWith("data:image/jpeg;base64,")) {
-              try { await sightFile(item.id, "photo", { buf: dataUrlBuf(body.photo), type: "image/jpeg" }); item.photo = true; } catch { /* no room: logged without the photo */ }
+            let saved = 0;
+            for (const p of pics) {
+              try { await sightFile(item.id, `photo${saved ? saved + 1 : ""}`, { buf: dataUrlBuf(p), type: "image/jpeg" }); saved++; } catch { break; }      // no room: keep what fitted
             }
+            if (saved) { item.photo = true; item.photos = saved; }
           }
           const all = S_.get().filter(x => x.id !== item.id).concat([item]);
-          if (ep === "reports") for (const old of all.slice(0, -500)) { sightFile(old.id, "photo", null); sightFile(old.id, "radar", null); }
+          if (ep === "reports") for (const old of all.slice(0, -500)) sightFiles(old.id);
           S_.set(all.slice(-500));
           if (ep === "reports" && !S_.get().some(x => x.id === item.id)) {      // the phone's storage is full: say so, so the page keeps it queued
-            sightFile(item.id, "photo", null);
+            sightFiles(item.id);
             throw httpError(507, "the phone's storage is full");
           }
           if (ep === "reports") { snapshotSighting(item, /^IDR\w{2,5}$/.test(body.pid || "") ? body.pid : null).then(() => window.dispatchEvent(new Event("radarhound-sightings"))); return json({ reports: S_.get(), id: item.id }); }
         } else if (method === "DELETE") {
           const id = decodeURIComponent(parts[2]);
           S_.set(S_.get().filter(x => x.id !== id));
-          if (ep === "reports") { sightFile(id, "photo", null); sightFile(id, "radar", null); }
+          if (ep === "reports") sightFiles(id);
         }
         return json({ [ep]: S_.get() });
       }

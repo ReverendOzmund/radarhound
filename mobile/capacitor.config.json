@@ -11,7 +11,7 @@
     ]
   },
   "android": {
-    "appendUserAgent": "radarhound-app",
+    "appendUserAgent": "radarhound-app/2.8.0",
     "backgroundColor": "#0f1a20",
     "adjustMarginsForEdgeToEdge": "force"
   }

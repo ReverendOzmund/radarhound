@@ -428,14 +428,16 @@ const WXP_ENGINE = (() => {
 
   // ---------------------------------------------------------------- rain nowcast (block matching motion, then extrapolation)
   async function nowcastAt(lat, lon) {
-    const r = nearestRadar(lat, lon, 110);
+    // the 128 km loop within 110 km of the radar, the 256 km loop out to 230 km (country towns like Northam)
+    const r = nearestRadar(lat, lon, 230);
     if (!r) return null;
-    const pid = `IDR${r.id}3`, fs = await latestFrames(pid, 6).catch(() => []);
+    const far = r.km > 110, km = far ? 256 : 128;
+    const pid = `IDR${r.id}${far ? "2" : "3"}`, fs = await latestFrames(pid, 6).catch(() => []);
     if (fs.length < 2 || Date.now() - fs[fs.length - 1].t > 20 * 60e3) return null;
     const f1 = fs[fs.length - 1], older = fs.filter(f => (f1.t - f.t) / 60e3 >= 12 && (f1.t - f.t) / 60e3 <= 25), f0 = older.length ? older[older.length - 1] : fs[fs.length - 2];
     const b = await levels(f1.name, "0"), a = await levels(f0.name, "0");
     if (!a || !b) return null;
-    const N = Math.round(Math.sqrt(b.length)), km = 128, kpp = km / (N / 2), dtH = Math.max(1e-3, (f1.t - f0.t) / 3600e3);
+    const N = Math.round(Math.sqrt(b.length)), kpp = km / (N / 2), dtH = Math.max(1e-3, (f1.t - f0.t) / 3600e3);
     // 4x downsampled block match over +-14 px (about +-50 km) shifts
     const D = 4, M = N / D, A = new Float32Array(M * M), B = new Float32Array(M * M);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {

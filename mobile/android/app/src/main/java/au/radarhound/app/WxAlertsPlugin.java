@@ -192,6 +192,28 @@ public class WxAlertsPlugin extends Plugin {
         super.handleOnDestroy();
     }
 
+    /** The installed app's version, so the page can say when a newer one is out. */
+    @PluginMethod
+    public void appInfo(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            android.content.pm.PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            r.put("version", pi.versionName);
+        } catch (Exception e) { r.put("version", "0"); }
+        call.resolve(r);
+    }
+
+    /** Open a link in the phone's browser (an APK download, which the app's own view can't do). */
+    @PluginMethod
+    public void openExternal(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!url.startsWith("http://") && !url.startsWith("https://")) { call.reject("http(s) links only"); return; }
+        try {
+            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve();
+        } catch (Exception e) { call.reject("no browser"); }
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         SharedPreferences p = getContext().getSharedPreferences(AlertService.PREFS, Context.MODE_PRIVATE);

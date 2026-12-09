@@ -61,7 +61,9 @@ import org.json.JSONObject;
  */
 public class AlertService extends Service implements TextToSpeech.OnInitListener {
     static final String PREFS = "radarhound_alerts";
-    static final String CH_WATCH = "watch", CH_WARN = "warnings3", CH_TOR = "tornado2", CH_FAR = "further", CH_BRIEF = "brief";
+    static final String CH_WATCH = "watch", CH_WARN = "warnings3", CH_TOR = "tornado2", CH_FAR = "further", CH_BRIEF = "brief", CH_UPD = "updates";
+    static final String GH_VERSION = "https://raw.githubusercontent.com/ReverendOzmund/radarhound/main/app/static/version.json";
+    static final String GH_APK = "https://github.com/ReverendOzmund/radarhound/raw/main/app/static/downloads/radarhound.apk";
     static final String ACTION_POLL = "au.radarhound.app.POLL";
     static final String GROUP_FAR = "radarhound_far";
     static final int ID_WATCH = 1;
@@ -356,6 +358,7 @@ public class AlertService extends Service implements TextToSpeech.OnInitListener
 
         // the server lists nearby ones first, most severe first: tone once, then read each out (up to 3)
         if (!phone) maybeBrief(p, server, where);
+        maybeUpdate(p, phone, server);
         for (int i = 0; i < fresh.size(); i++) notify(fresh.get(i));
         if (!fresh.isEmpty()) announce(fresh.subList(0, Math.min(3, fresh.size())));
 
@@ -543,6 +546,51 @@ public class AlertService extends Service implements TextToSpeech.OnInitListener
         ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(ID_WATCH, watchingNotification(text));
     }
 
+    // ---------------------------------------------------------------- a newer app is out
+    /** Twice a day: is there a newer app than this one? Server mode asks the server (it hands out the APK),
+     *  phone mode asks GitHub. One notification per new version; tapping it downloads the APK in the browser. */
+    private void maybeUpdate(SharedPreferences p, boolean phone, String server) {
+        long now = System.currentTimeMillis();
+        if (now - p.getLong("updChecked", 0) < 12 * 3600_000L) return;
+        p.edit().putLong("updChecked", now).apply();
+        try {
+            String url = phone ? GH_VERSION : server + "/api/version";
+            HttpURLConnection c = phone ? (HttpURLConnection) new URL(url).openConnection() : open(url);
+            c.setConnectTimeout(15000); c.setReadTimeout(20000);
+            StringBuilder sb = new StringBuilder();
+            try {
+                if (c.getResponseCode() != 200) return;
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line; while ((line = r.readLine()) != null) sb.append(line);
+                }
+            } finally { c.disconnect(); }
+            String offer = new JSONObject(sb.toString()).optString("app", "");
+            String mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            if (offer.isEmpty() || !newerVersion(offer, mine) || offer.equals(p.getString("updNotified", ""))) return;
+            p.edit().putString("updNotified", offer).apply();
+            String apk = phone ? GH_APK : server + "/app/radarhound.apk";
+            PendingIntent dl = PendingIntent.getActivity(this, 3, new Intent(Intent.ACTION_VIEW, Uri.parse(apk)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            String text = "Tap to download it. It installs over this one and keeps your settings.";
+            NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH_UPD)
+                .setSmallIcon(R.drawable.ic_stat_radarhound).setContentTitle("Radarhound " + offer + " is out")
+                .setContentText(text).setStyle(new NotificationCompat.BigTextStyle().bigText(text + " (You have " + mine + ".)"))
+                .setAutoCancel(true).setContentIntent(dl);
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify("wxupdate", 4, b.build());
+        } catch (Exception ignored) { }
+    }
+
+    static boolean newerVersion(String a, String b) {
+        String[] x = a.split("[.-]"), y = (b == null ? "0" : b).split("[.-]");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int xi = 0, yi = 0;
+            try { xi = i < x.length ? Integer.parseInt(x[i]) : 0; } catch (NumberFormatException ignored) { }
+            try { yi = i < y.length ? Integer.parseInt(y[i]) : 0; } catch (NumberFormatException ignored) { }
+            if (xi != yi) return xi > yi;
+        }
+        return false;
+    }
+
     private PendingIntent openApp() {
         Intent i = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -567,6 +615,7 @@ public class AlertService extends Service implements TextToSpeech.OnInitListener
         NotificationChannel further = new NotificationChannel(CH_FAR, "Warnings further away", NotificationManager.IMPORTANCE_DEFAULT);
         nm.createNotificationChannel(further);
         nm.createNotificationChannel(new NotificationChannel(CH_BRIEF, "Morning weather summary", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CH_UPD, "App updates", NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(watch);
         nm.createNotificationChannel(warn);
         nm.createNotificationChannel(tor);
