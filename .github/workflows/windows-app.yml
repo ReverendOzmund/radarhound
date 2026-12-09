@@ -1,0 +1,123 @@
+# Builds the Windows app (RadarhoundSetup.exe), installs and runs it on a real Windows machine, and attaches it
+# to each GitHub release when the release is published.
+name: Windows app
+
+on:
+  push:
+    branches: [main]
+    paths: ["desktop/windows/**", "requirements.txt", "app/serve.py", "app/static/version.json", ".github/workflows/windows-app.yml"]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: desktop/windows/go.sum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet pillow
+      - run: desktop/windows/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RadarhoundSetup
+          path: desktop/windows/build/RadarhoundSetup.exe
+          retention-days: 30
+
+  test:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RadarhoundSetup
+      - name: Install silently
+        shell: pwsh
+        run: |
+          $p = Start-Process .\RadarhoundSetup.exe -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { echo "::error title=setup failed::exit code $($p.ExitCode)"; exit 1 }
+          $root = "$env:LOCALAPPDATA\Programs\Radarhound"
+          $files = (Get-ChildItem $root | ForEach-Object Name) -join ', '
+          $sm = [Environment]::GetFolderPath('Programs')
+          $links = @("$sm\Radarhound\Radarhound.lnk", "$sm\Radarhound\Update Radarhound.lnk", "$sm\Startup\Radarhound server.lnk")
+          $missing = $links | Where-Object { -not (Test-Path $_) }
+          $reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Radarhound' -ErrorAction SilentlyContinue
+          echo "::notice title=installed::$files | uninstall entry: $($reg.DisplayName) $($reg.DisplayVersion)"
+          if ($missing) { echo "::error title=missing shortcuts::$($missing -join ', ')"; exit 1 }
+          if (-not $reg) { echo "::error title=no Add/Remove Programs entry::"; exit 1 }
+
+      - name: Start the server
+        shell: pwsh
+        run: |
+          $root = "$env:LOCALAPPDATA\Programs\Radarhound"
+          $log = "$env:LOCALAPPDATA\Radarhound\data\server.log"
+          Start-Process "$root\Radarhound.exe" -ArgumentList '--server'
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            try { $v = Invoke-RestMethod http://127.0.0.1:8686/api/version -TimeoutSec 3; $ok = $true; break } catch { Start-Sleep 2 }
+          }
+          if (-not $ok) {
+            $t = ((Get-Content $log -Tail 40 -ErrorAction SilentlyContinue) -join '%0A') -replace '::', ': :'
+            echo "::error title=server did not start::$t"; exit 1
+          }
+          echo "::notice title=api/version::$($v | ConvertTo-Json -Compress -Depth 3)"
+          $c = Invoke-RestMethod http://127.0.0.1:8686/api/config -TimeoutSec 10
+          $page = Invoke-WebRequest http://127.0.0.1:8686/ -UseBasicParsing -TimeoutSec 10
+          echo "::notice title=page and config::page $($page.StatusCode), $($page.Content.Length) bytes; tz $($c.tz) home $($c.home.name)"
+
+      - name: Let it poll for a while and check the log
+        shell: pwsh
+        run: |
+          Start-Sleep 150
+          $log = "$env:LOCALAPPDATA\Radarhound\data\server.log"
+          $all = Get-Content $log
+          $tb = ($all | Select-String -Pattern 'Traceback|ERROR' -SimpleMatch:$false).Count
+          $tail = (($all | Select-Object -Last 25) -join '%0A') -replace '::', ': :'
+          echo "::notice title=server log ($($all.Count) lines, $tb Traceback/ERROR lines)::$tail"
+          $errs = ($all | Select-String -Pattern 'Traceback' -Context 0,12 | Select-Object -First 3 | ForEach-Object { $_.ToString() + '%0A' + ($_.Context.PostContext -join '%0A') }) -join '%0A----%0A'
+          if ($errs) { echo "::warning title=tracebacks::$($errs -replace '::', ': :')" }
+          $f = Invoke-RestMethod "http://127.0.0.1:8686/api/frames/IDR703?hours=1" -TimeoutSec 10 -ErrorAction SilentlyContinue
+          echo "::notice title=radar frames::$((($f | ConvertTo-Json -Compress -Depth 2)) -replace '(.{600}).*','$1')"
+          Invoke-RestMethod http://127.0.0.1:8686/api/version -TimeoutSec 5 | Out-Null
+
+      - name: Update in place
+        shell: pwsh
+        run: |
+          $root = "$env:LOCALAPPDATA\Programs\Radarhound"
+          $p = Start-Process "$root\Radarhound.exe" -ArgumentList '--update','/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { echo "::error title=update failed::exit code $($p.ExitCode)"; exit 1 }
+          $v = Invoke-RestMethod http://127.0.0.1:8686/api/version -TimeoutSec 5
+          echo "::notice title=after update::server $($v.version) answering"
+
+      - name: Uninstall
+        shell: pwsh
+        run: |
+          $root = "$env:LOCALAPPDATA\Programs\Radarhound"
+          Start-Process "$root\Radarhound.exe" -ArgumentList '--uninstall','/S' -Wait
+          Start-Sleep 8
+          $up = $true; try { Invoke-RestMethod http://127.0.0.1:8686/api/version -TimeoutSec 3 | Out-Null } catch { $up = $false }
+          $left = Test-Path $root
+          $data = Test-Path "$env:LOCALAPPDATA\Radarhound\data"
+          echo "::notice title=after uninstall::server still up: $up; program folder left: $left; data kept: $data"
+          if ($up -or $left) { echo "::error title=uninstall incomplete::server up $up, folder left $left"; exit 1 }
+
+  release:
+    needs: test
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RadarhoundSetup
+      - run: gh release upload "${{ github.event.release.tag_name }}" RadarhoundSetup.exe --clobber --repo "${{ github.repository }}"
+        env:
+          GH_TOKEN: ${{ github.token }}

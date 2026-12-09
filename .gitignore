@@ -19,3 +19,8 @@ __pycache__/
 # local data and secrets
 /data/
 .env
+
+# Windows app build output
+desktop/windows/build/
+desktop/windows/cmd/setup/payload.zip
+desktop/windows/cmd/*/rsrc_windows_amd64.syso

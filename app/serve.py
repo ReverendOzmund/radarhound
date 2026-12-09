@@ -6,20 +6,30 @@ Uvicorn's own --host :: listens on IPv6 only (asyncio sets IPV6_V6ONLY), so 127.
 import logging
 import os
 import socket
+import sys
 
 import uvicorn
+
+
+def _reuse(s: socket.socket):
+    # On Windows SO_REUSEADDR lets a second server bind the same port (both "work", requests go to either);
+    # there SO_EXCLUSIVEADDRUSE is what makes a second copy fail cleanly instead.
+    if sys.platform == "win32":
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    else:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 
 
 def listen_socket(port: int) -> socket.socket:
     try:
         s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        _reuse(s)
         s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)      # IPv4 too, as ::ffff:a.b.c.d
         s.bind(("::", port))
         where = f"http://[::]:{port} (IPv4 and IPv6)"
     except OSError:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        _reuse(s)
         s.bind(("0.0.0.0", port))
         where = f"http://0.0.0.0:{port} (IPv4)"
     s.listen(2048)

@@ -209,7 +209,7 @@ Open the server in Safari, tap Share, then **Add to Home Screen**. Radarhound op
    Because it's https, the "Me" location button and app install prompts work too.
 
 ### PC (Windows, macOS, Linux)
-Install Docker Desktop, unzip Radarhound, then in the Radarhound folder run `docker compose up -d --build` and
+On Windows, the [Windows app](#windows-app) is the easy way. Otherwise install Docker Desktop, unzip Radarhound, then in the Radarhound folder run `docker compose up -d --build` and
 open `http://localhost:8686`. In Chrome or Edge, the install icon in the address bar turns it into a
 desktop app window.
 
@@ -231,6 +231,28 @@ cd ~ && git clone https://github.com/ReverendOzmund/radarhound.git && ~/radarhou
 - For the phone app to reach it, open the port: `sudo firewall-cmd --permanent --add-port=8686/tcp && sudo firewall-cmd --reload`
   (Bazzite and Fedora), then use `http://<the PC's IP>:8686` (`hostname -I` shows the IP).
 - Remove the icons with `~/radarhound/desktop/install-linux.sh --uninstall` (your data stays).
+
+<a id="windows-app"></a>**Windows app (Windows 10 and 11, no Docker):** download **RadarhoundSetup.exe** from the
+[latest release](https://github.com/ReverendOzmund/radarhound/releases/latest) and run it. It brings its own
+Python, installs for your user only (no admin), and puts Radarhound in the Start menu and on the desktop.
+The icon starts the server if it isn't running and opens Radarhound in its own Edge (or Chrome) window.
+
+- Windows SmartScreen may say "Windows protected your PC" because the installer isn't code-signed:
+  click **More info**, then **Run anyway**.
+- The first time the server starts, Windows asks whether "radarhound-server" may use the network. Allow
+  **private networks** so your phone can reach it at `http://<the PC's IP>:8686` (`ipconfig` shows the IP).
+- The server starts when you sign in and keeps running when you close the window, so the phone app and
+  alerts keep working while the PC is on.
+- In the Start menu, under Radarhound: **Update Radarhound** (gets the newest version from GitHub and
+  restarts the server; when an update needs new parts it sends you to the new installer instead),
+  **Stop the Radarhound server** and **Uninstall Radarhound** (also in Settings, Apps). Running a newer
+  RadarhoundSetup.exe updates in place.
+- The program is in `%LOCALAPPDATA%\Programs\Radarhound`; your data (settings, sightings, history) is in
+  `%LOCALAPPDATA%\Radarhound\data`, with the server's log in `server.log` there. Uninstalling asks
+  whether to keep the data.
+- Building the installer yourself (on Linux, macOS or in GitHub Actions; needs Go and Python 3):
+  `desktop/windows/build.sh`. Every published release gets RadarhoundSetup.exe attached automatically
+  by the "Windows app" workflow, which also installs and runs it on Windows to test it.
 
 ### Rebuilding the Android app yourself (optional)
 A ready-built APK is in `app/static/downloads/radarhound.apk` (and on the
