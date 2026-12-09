@@ -1061,7 +1061,9 @@ def radar_point(rid):
         return national.LAT0, national.LON0
     r = radars.get(rid)
     if not r or r.get("lat") is None:
-        raise HTTPException(404, "radar location not known yet, wait for the first poll")
+        r = SITES.get(rid)                  # every BoM radar's position is built in: no wait for the first poll
+    if not r or r.get("lat") is None:
+        raise HTTPException(404, "unknown radar")
     return r["lat"], r["lon"]
 
 
@@ -2195,16 +2197,20 @@ LTG_ALERT_KM = float(os.getenv("LIGHTNING_ALERT_KM", "15"))
 
 def nowcast_for(lat, lon):
     """Rain nowcast at a point from the nearest live radar covering it (or the national mosaic)."""
-    best = None
+    # the 128 km loop (finer) for places up to 110 km out, the 256 km loop out to 230 km (it still leaves
+    # room upwind to see rain coming); nearest radar first, finer loop first for the same radar
+    cands = []
     for rid in list(RADARS) + [r for r in list(AUTO_RADARS) if r not in RADARS]:   # no pruning from a thread
-        r = radars.get(rid) or {}
-        p3 = products.get(f"IDR{rid}3") or {}
-        if r.get("lat") is None or not p3.get("available"):
+        r = radars.get(rid) or SITES.get(rid) or {}
+        if r.get("lat") is None:
             continue
         d = math.hypot((r["lat"] - lat) * 111.11, (r["lon"] - lon) * 111.11 * math.cos(math.radians(lat)))
-        if d <= 110 and (best is None or d < best[0]):
-            best = (d, f"IDR{rid}3", p3.get("km") or 128, r["lat"], r["lon"])
-    tries = [best[1:]] if best else []
+        for suf, reach, rank in (("3", 110, 0), ("2", 230, 1)):
+            p = products.get(f"IDR{rid}{suf}") or {}
+            if p.get("available") and d <= reach:
+                cands.append((rank, d, f"IDR{rid}{suf}", p.get("km") or (128 if suf == "3" else 256), r["lat"], r["lon"]))
+    cands.sort(key=lambda c: (c[1] > 110, c[0], c[1]))     # within 110 km: 128 km loop; beyond: 256 km loop
+    tries = [c[2:] for c in cands[:2]]
     if NATIONAL:
         tries.append((national.PID, national.HALF_KM, national.LAT0, national.LON0))
     for pid, km, la, lo in tries:
