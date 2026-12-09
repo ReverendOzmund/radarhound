@@ -45,6 +45,13 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
 
 ## What's new
 
+**9 December 2026 (2.8.1): Windows app, edit sightings**
+- 🪟 **Windows app:** RadarhoundSetup.exe installs Radarhound on Windows 10 and 11 with no Docker: Start
+  menu and desktop icons, its own window, the server starting at sign-in, and Update/Uninstall in the
+  Start menu. [More](#windows-app)
+- ✏️ **Edit sightings:** change the type, hail size or note, and add or remove photos.
+- Android app 2.8.1 (sighting editing in phone mode).
+
 **9 December 2026: update notices, calmer storm alerts, more photos**
 - 🔔 **Update notices:** when a new version is out, the page shows a bar at the bottom with what's new
   and the exact command to update your server. The Android app gets an "App updates" notification and a

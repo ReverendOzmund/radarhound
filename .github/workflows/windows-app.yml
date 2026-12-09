@@ -7,11 +7,20 @@ on:
     branches: [main]
     paths: ["desktop/windows/**", "requirements.txt", "app/serve.py", "app/static/version.json", ".github/workflows/windows-app.yml"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Also attach RadarhoundSetup.exe to this release (e.g. v2.8.1); leave empty to only build and test"
+        required: false
+        default: ""
   release:
     types: [published]
 
 permissions:
   contents: write
+
+concurrency:            # a newer push replaces a run still going
+  group: windows-app-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -36,14 +45,16 @@ jobs:
   test:
     needs: build
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: RadarhoundSetup
       - name: Install silently
         shell: pwsh
+        timeout-minutes: 5
         run: |
-          $p = Start-Process .\RadarhoundSetup.exe -ArgumentList '/S' -Wait -PassThru
+          $p = Start-Process .\RadarhoundSetup.exe -ArgumentList '/S' -PassThru; $p.WaitForExit()
           if ($p.ExitCode -ne 0) { echo "::error title=setup failed::exit code $($p.ExitCode)"; exit 1 }
           $root = "$env:LOCALAPPDATA\Programs\Radarhound"
           $files = (Get-ChildItem $root | ForEach-Object Name) -join ', '
@@ -57,6 +68,7 @@ jobs:
 
       - name: Start the server
         shell: pwsh
+        timeout-minutes: 5
         run: |
           $root = "$env:LOCALAPPDATA\Programs\Radarhound"
           $log = "$env:LOCALAPPDATA\Radarhound\data\server.log"
@@ -76,6 +88,7 @@ jobs:
 
       - name: Let it poll for a while and check the log
         shell: pwsh
+        timeout-minutes: 8
         run: |
           Start-Sleep 150
           $log = "$env:LOCALAPPDATA\Radarhound\data\server.log"
@@ -91,18 +104,21 @@ jobs:
 
       - name: Update in place
         shell: pwsh
+        timeout-minutes: 8
         run: |
           $root = "$env:LOCALAPPDATA\Programs\Radarhound"
-          $p = Start-Process "$root\Radarhound.exe" -ArgumentList '--update','/S' -Wait -PassThru
+          $p = Start-Process "$root\Radarhound.exe" -ArgumentList '--update','/S' -PassThru
+          if (-not $p.WaitForExit(300000)) { echo "::error title=update hung::still running after 5 minutes"; exit 1 }
           if ($p.ExitCode -ne 0) { echo "::error title=update failed::exit code $($p.ExitCode)"; exit 1 }
           $v = Invoke-RestMethod http://127.0.0.1:8686/api/version -TimeoutSec 5
           echo "::notice title=after update::server $($v.version) answering"
 
       - name: Uninstall
         shell: pwsh
+        timeout-minutes: 5
         run: |
           $root = "$env:LOCALAPPDATA\Programs\Radarhound"
-          Start-Process "$root\Radarhound.exe" -ArgumentList '--uninstall','/S' -Wait
+          $p = Start-Process "$root\Radarhound.exe" -ArgumentList '--uninstall','/S' -PassThru; $p.WaitForExit(60000) | Out-Null
           Start-Sleep 8
           $up = $true; try { Invoke-RestMethod http://127.0.0.1:8686/api/version -TimeoutSec 3 | Out-Null } catch { $up = $false }
           $left = Test-Path $root
@@ -112,12 +128,12 @@ jobs:
 
   release:
     needs: test
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: RadarhoundSetup
-      - run: gh release upload "${{ github.event.release.tag_name }}" RadarhoundSetup.exe --clobber --repo "${{ github.repository }}"
+      - run: gh release upload "${{ github.event.release.tag_name || inputs.tag }}" RadarhoundSetup.exe --clobber --repo "${{ github.repository }}"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -46,13 +46,15 @@
   function howTo(info) {
     const L = info.latest || {};
     const tar = "https://github.com/ReverendOzmund/radarhound/archive/refs/heads/main";
-    const cmds = info.install === "desktop" ? [["Linux desktop app", "radarhound update"]] : [
+    const cmds = info.install === "desktop" ? [["Linux desktop app", "radarhound update"]]
+      : info.install === "windows" ? [["Windows app: Start menu, Radarhound, Update Radarhound. Or press Win+R and paste", '"%LOCALAPPDATA%\\Programs\\Radarhound\\Radarhound.exe" --update']] : [
       ["Linux, ZimaOS or a NAS (in the folder with docker-compose.yml)",
         `sudo cp docker-compose.yml /tmp/rh-compose.yml && curl -L ${tar}.tar.gz | sudo tar xz --strip-components=1 && sudo cp /tmp/rh-compose.yml docker-compose.yml && sudo docker compose up -d --build`],
       ["Installed with git clone", "git pull && sudo docker compose up -d --build"],
       ["Windows (PowerShell, in the Radarhound folder)",
         `Invoke-WebRequest ${tar}.zip -OutFile $env:TEMP\\rh.zip; Expand-Archive $env:TEMP\\rh.zip $env:TEMP\\rh-new -Force; robocopy $env:TEMP\\rh-new\\radarhound-main . /E /XF docker-compose.yml; docker compose up -d --build`],
-      ["Linux desktop app", "radarhound update"]];
+      ["Linux desktop app", "radarhound update"],
+      ["Windows app (Win+R)", '"%LOCALAPPDATA%\\Programs\\Radarhound\\Radarhound.exe" --update']];
     const d = document.createElement("div");
     d.className = "help upd-dlg"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-label", "Update Radarhound");
     d.innerHTML = `<div class="help-card"><div class="snd-head"><h2>Radarhound ${escH(L.version)}</h2><button class="upd-x" title="Close">×</button></div>
