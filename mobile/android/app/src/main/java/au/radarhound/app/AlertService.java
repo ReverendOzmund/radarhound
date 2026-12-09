@@ -571,7 +571,10 @@ public class AlertService extends Service implements TextToSpeech.OnInitListener
             String apk = phone ? GH_APK : server + "/app/radarhound.apk";
             PendingIntent dl = PendingIntent.getActivity(this, 3, new Intent(Intent.ACTION_VIEW, Uri.parse(apk)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            String text = "Tap to download it. It installs over this one and keeps your settings.";
+            String fresh = new JSONObject(sb.toString()).optString("reinstall_below", "");
+            String text = !fresh.isEmpty() && newerVersion(fresh, mine)
+                ? "Tap to download it. It has a new signing key: uninstall this app first, then install the download."
+                : "Tap to download it. It installs over this one and keeps your settings.";
             NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH_UPD)
                 .setSmallIcon(R.drawable.ic_stat_radarhound).setContentTitle("Radarhound " + offer + " is out")
                 .setContentText(text).setStyle(new NotificationCompat.BigTextStyle().bigText(text + " (You have " + mine + ".)"))

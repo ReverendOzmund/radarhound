@@ -54,7 +54,9 @@ start, set `RADARS` (BoM radar numbers) and `WARNINGS_FEED` (your state) in `doc
   Alerts no longer repeat after a server restart, and Bureau warnings keep the same ID as they're reissued.
 - **Rain nowcast for country towns** up to 230 km from a radar (it used the 128 km loop only before).
 - **Sightings:** up to 6 photos each (tap one for full size) and a **Thunderstorm** category.
-- Android app 2.8.0.
+- **Android app 2.8.0, signed with a new key:** uninstall the old app once, then install 2.8.0 (Android
+  says "App not installed" if you try to put it over the old one). You'll enter your server and home again.
+  Later updates install over the top as usual.
 
 **8 December 2026: the satellite viewer**
 - 🛰 **Sat viewer** above the map: full screen Himawari loops like the Bureau's Satellite Viewer, from the

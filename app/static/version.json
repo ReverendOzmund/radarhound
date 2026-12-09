@@ -1,11 +1,13 @@
 {
  "version": "2.8.0",
- "app": "2.7.0",
+ "app": "2.8.0",
  "date": "2026-12-09",
  "notes": [
   "Update notices: the page and the app say when a new version is out, with how to update",
   "One alert per storm cluster instead of one per cell, and no repeat alerts after a server restart",
   "Rain nowcast reaches country towns up to 230 km from a radar",
-  "Sightings: up to 6 photos, and a Thunderstorm category"
- ]
+  "Sightings: up to 6 photos, and a Thunderstorm category",
+  "Android app 2.8.0 has a new signing key: uninstall the old app once, then install this one (later updates install over the top)"
+ ],
+ "reinstall_below": "2.8.0"
 }

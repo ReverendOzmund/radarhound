@@ -87,13 +87,18 @@
       const mine = await appVersion();
       const offer = PHONE_MODE ? (info.latest && info.latest.app) : info.app;
       const url = PHONE_MODE ? info.apk_url : location.origin + "/app/radarhound.apk";
+      const fresh = PHONE_MODE ? (info.latest && info.latest.reinstall_below) : info.reinstall_below;
+      const reinstall = fresh && newer(fresh, mine);     // signed with a new key: Android won't install over this one
       if (offer && url && newer(offer, mine) && !later("app" + offer)) {
-        show("app" + offer, `<b>New Radarhound app ${escH(offer)}</b> <small>(this one is ${mine === "0" ? "older" : escH(mine)})</small>`, [
+        show("app" + offer, `<b>New Radarhound app ${escH(offer)}</b> <small>(this one is ${escH(mine)}${reinstall ? "; uninstall this one first" : ""})</small>`, [
           ["Download", async () => {
-            if (!(await openOutside(url))) {
-              // apps before 2.8.0 can't open the browser themselves
-              toast(`Open <b>${escH(url.replace(/\/radarhound\.apk$/, ""))}</b> in Chrome on this phone and tap Download for Android. It installs over this app and keeps your settings.`, 15000);
-            }
+            const page = url.replace(/\/radarhound\.apk$/, "");
+            const how = reinstall
+              ? `It has a new signing key, so <b>uninstall this app first</b> (hold its icon, App info, Uninstall), then install the download and enter <b>${escH(location.origin)}</b> as the server again. Later updates install over the top.`
+              : "It installs over this app and keeps your settings.";
+            if (await openOutside(url)) { if (reinstall) toast(how, 20000); return; }
+            // apps before 2.8.0 can't open the browser themselves
+            toast(`Open <b>${escH(page)}</b> in Chrome on this phone and tap Download for Android. ${how}`, 25000);
           }, true]]);
         return;
       }

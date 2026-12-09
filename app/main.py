@@ -2764,6 +2764,7 @@ async def get_version():
     """This server's version, the app version it hands out, and the newest on GitHub (checked every 6 h)."""
     latest = LATEST["info"]
     return {"version": VERSION_INFO.get("version"), "app": VERSION_INFO.get("app"), "install": INSTALL_KIND,
+            "reinstall_below": VERSION_INFO.get("reinstall_below"),
             "latest": latest, "checked": LATEST["checked"], "check": UPDATE_CHECK,
             "update": bool(latest and _ver(latest.get("version")) > _ver(VERSION_INFO.get("version"))),
             "notes": VERSION_INFO.get("notes")}
@@ -2780,6 +2781,9 @@ a.b{{display:block;text-align:center;background:#f2a93b;color:#0f1a20;font-weigh
 h1{{color:#f2a93b;margin:0}} code{{background:#1b2c35;padding:1px 5px;border-radius:5px}} small{{color:#8aa0a6}}</style></head><body>
 <img src="/static/logo.svg" alt="" width="64" height="64"><h1>Radarhound</h1><p>Install the Android app, then connect it to this server.</p>
 <a class="b" href="/app/radarhound.apk">Download for Android ({size})</a>
+<p><small><b>Have the old app (2.7.0 or earlier)?</b> Uninstall it first: 2.8.0 is signed with a new key, so Android
+won't install it over the old one ("App not installed"). You'll enter the server address and home again once.
+Later updates install over the top.</small></p>
 <p><small>Android will ask you to allow installs from your browser the first time. When the app opens, enter this server's address:</small><br>
 <code id="u"></code></p>
 <p><b>iPhone / iPad:</b> open this server in Safari, tap Share, then <b>Add to Home Screen</b>. Radarhound opens full screen like an app.</p>
