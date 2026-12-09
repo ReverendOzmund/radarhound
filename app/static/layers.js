@@ -616,9 +616,9 @@ function fireNear(x, y) {
 }
 
 // ---------------------------------------------------------------- sightings (your own spotter log); the dialog and log live in sightings.js
-const REPORT_KINDS = { dustdevil: "Dust devil", funnel: "Funnel cloud", tornado: "Tornado", hail: "Hail", wind: "Wind damage", rain: "Heavy rain / flooding",
+const REPORT_KINDS = { thunderstorm: "Thunderstorm", dustdevil: "Dust devil", funnel: "Funnel cloud", tornado: "Tornado", hail: "Hail", wind: "Wind damage", rain: "Heavy rain / flooding",
   lightning: "Lightning damage", wallcloud: "Wall cloud / rotation", shelf: "Shelf cloud / gust front", other: "Other" };
-const REPORT_STYLE = { dustdevil: ["#d9a45a", "D"], funnel: ["#ff7a59", "F"], tornado: ["#e0261f", "T"], hail: ["#62b6ea", "H"], wind: ["#f2a93b", "W"], rain: ["#2fd16c", "R"],
+const REPORT_STYLE = { thunderstorm: ["#8fa8ff", "Ts"], dustdevil: ["#d9a45a", "D"], funnel: ["#ff7a59", "F"], tornado: ["#e0261f", "T"], hail: ["#62b6ea", "H"], wind: ["#f2a93b", "W"], rain: ["#2fd16c", "R"],
   lightning: ["#ffe14a", "L"], wallcloud: ["#c58bff", "C"], shelf: ["#9fb4bd", "S"], other: ["#d6e2e4", "?"] };
 S.reports = [];
 async function loadReports() {

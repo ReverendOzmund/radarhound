@@ -564,12 +564,20 @@ async def refresh_env():
         except Exception as e:
             wxw.state["watch_time"] = time.time() - 5.5 * 3600      # retry in 30 minutes
             log.warning("watch build failed: %s", e)
+    try:
+        await run_in_threadpool(wxw.save_state, DATA)
+    except Exception as e:
+        log.warning("couldn't save warning state: %s", e)
 
 
 @asynccontextmanager
 async def lifespan(app):
     load_settings()
     FRAMES.mkdir(parents=True, exist_ok=True)
+    try:
+        wxw.load_state(DATA)                  # storms already warned about stay quiet after a restart
+    except Exception as e:
+        log.warning("couldn't load warning state: %s", e)
     LAYERS.mkdir(parents=True, exist_ok=True)
     app.state.http = httpx.AsyncClient(headers=UA, timeout=60, follow_redirects=True)
     app.state.strikes = lightning.Store(DATA / "lightning.sqlite")
@@ -1677,7 +1685,8 @@ async def get_obssounding(station: str | None = None):
 # model environment at that spot and hour, so it can be compared against forecasts and radar afterwards
 # (radar frames are only kept for RETENTION_HOURS otherwise).
 SIGHTINGS = DATA / "sightings"
-SIGHTING_KINDS = ("dustdevil", "funnel", "tornado", "hail", "wind", "rain", "lightning", "wallcloud", "shelf", "other")
+SIGHTING_KINDS = ("thunderstorm", "dustdevil", "funnel", "tornado", "hail", "wind", "rain", "lightning", "wallcloud", "shelf", "other")
+SIGHTING_PHOTOS_MAX = 6
 _RID_RE = re.compile(r"^r\d{6,20}$")
 
 
@@ -1866,7 +1875,7 @@ async def list_reports():
 
 
 _report_lock = asyncio.Lock()
-SIGHTING_BODY_MAX = 6 * 1048576       # a shrunk photo is a few hundred kB; this is plenty
+SIGHTING_BODY_MAX = 24 * 1048576      # up to 6 photos, each shrunk to a few hundred kB on the device
 
 
 @app.post("/api/reports")
@@ -1911,18 +1920,24 @@ async def add_report(request: Request):
         raise HTTPException(400, "need lat, lon, kind")
     if not valid_point(rep_) or (rep_["size"] is not None and not (math.isfinite(rep_["size"]) and 0 <= rep_["size"] <= 300)):
         raise HTTPException(400, "lat/lon or size out of range")
-    photo_bytes = None
-    photo = body.get("photo")
-    if photo not in (None, ""):
+    # "photos": a list of up to SIGHTING_PHOTOS_MAX JPEG data URLs; "photo" (one) still works
+    raw_photos = body.get("photos")
+    if raw_photos in (None, ""):
+        raw_photos = [body.get("photo")] if body.get("photo") not in (None, "") else []
+    if not isinstance(raw_photos, list) or len(raw_photos) > SIGHTING_PHOTOS_MAX:
+        raise HTTPException(400, f"up to {SIGHTING_PHOTOS_MAX} photos")
+    import base64
+    photos_bytes = []
+    for photo in raw_photos:
         if not (isinstance(photo, str) and photo.startswith("data:image/jpeg;base64,")):
             raise HTTPException(400, "photo must be a JPEG")
-        import base64
         try:
-            photo_bytes = base64.b64decode(photo.split(",", 1)[1], validate=True)
+            pb = base64.b64decode(photo.split(",", 1)[1], validate=True)
         except Exception:
             raise HTTPException(400, "photo isn't valid base64")
-        if len(photo_bytes) > 3 * 1048576 or photo_bytes[:3] != b"\xff\xd8\xff":
+        if len(pb) > 3 * 1048576 or pb[:3] != b"\xff\xd8\xff":
             raise HTTPException(400, "photo must be a JPEG under 3 MB")
+        photos_bytes.append(pb)
     # One at a time from the duplicate check to the append: the photo is written in a worker thread, and
     # without the lock the same sighting arriving twice at once (the page's Save and its resend queue), or two
     # in the same millisecond, would both pass the checks before either was stored.
@@ -1936,12 +1951,14 @@ async def add_report(request: Request):
         while f"r{n}" in taken:                  # two sightings in the same millisecond still get their own id
             n += 1
         rep_["id"] = f"r{n}"
-        if photo_bytes:
+        if photos_bytes:
             def write():
                 SIGHTINGS.mkdir(parents=True, exist_ok=True)
-                write_atomic(SIGHTINGS / f"{rep_['id']}.jpg", photo_bytes)
+                for i, pb in enumerate(photos_bytes):
+                    write_atomic(SIGHTINGS / _photo_name(rep_["id"], i + 1), pb)
             await run_in_threadpool(write)
             rep_["photo"] = True
+            rep_["photos"] = len(photos_bytes)
         REPORTS.append(rep_)
         for old in REPORTS[:-500]:
             _drop_sighting_files(old.get("id"))
@@ -1952,10 +1969,16 @@ async def add_report(request: Request):
     return {"reports": REPORTS, "id": rep_["id"]}
 
 
+def _photo_name(rid, n):
+    """Photo n of a sighting (1 = the first, kept as r123.jpg as before multiple photos)."""
+    return f"{rid}.jpg" if n == 1 else f"{rid}-p{n}.jpg"
+
+
 def _drop_sighting_files(rid):
     if rid and _RID_RE.fullmatch(str(rid)):
-        for suffix in (".jpg", "-radar.png"):
-            (SIGHTINGS / f"{rid}{suffix}").unlink(missing_ok=True)
+        (SIGHTINGS / f"{rid}-radar.png").unlink(missing_ok=True)
+        for n in range(1, SIGHTING_PHOTOS_MAX + 1):
+            (SIGHTINGS / _photo_name(rid, n)).unlink(missing_ok=True)
 
 
 @app.delete("/api/reports/{rid}")
@@ -1968,12 +1991,13 @@ async def delete_report(rid: str):
 
 @app.get("/api/reports/{rid}/{what}")
 async def report_file(rid: str, what: str):
-    if not _RID_RE.fullmatch(rid) or what not in ("photo", "radar"):
+    m = re.fullmatch(r"photo([2-9])?", what)
+    if not _RID_RE.fullmatch(rid) or not (m or what == "radar") or (m and int(m.group(1) or 1) > SIGHTING_PHOTOS_MAX):
         raise HTTPException(404, "not found")
-    f = SIGHTINGS / (f"{rid}.jpg" if what == "photo" else f"{rid}-radar.png")
+    f = SIGHTINGS / (_photo_name(rid, int(m.group(1) or 1)) if m else f"{rid}-radar.png")
     if not f.exists():
         raise HTTPException(404, "not saved for this sighting")
-    return FileResponse(f, media_type="image/jpeg" if what == "photo" else "image/png", headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
+    return FileResponse(f, media_type="image/jpeg" if m else "image/png", headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
 SIGHTING_CSV = ["id", "t", "kind", "size", "lat", "lon", "olat", "olon", "src", "acc", "note", "photo", "radar_pid", "radar_frame",
@@ -1991,7 +2015,7 @@ async def reports_csv():
     for r in REPORTS:
         env, rad = r.get("env") or {}, r.get("radar") or {}
         flat = {**env, **r, "radar_pid": rad.get("pid"), "radar_frame": rad.get("frame"), "radar_range_km": rad.get("range_km"),
-                "radar_beam_km": rad.get("beam_km"), "photo": "yes" if r.get("photo") else ""}
+                "radar_beam_km": rad.get("beam_km"), "photo": str(r.get("photos") or 1) if r.get("photo") else ""}
         row = ["" if flat.get(k) is None else flat.get(k) for k in SIGHTING_CSV]
         # text a spreadsheet would run as a formula gets a leading apostrophe (numbers such as -31.65 are left alone)
         w.writerow([f"'{v}" if isinstance(v, str) and v and v[0] in "=+-@\t\r" else v for v in row])
@@ -2064,9 +2088,64 @@ async def bom_severe():
             body = ""
         if b.get("areas"):                       # FTP warnings list their districts directly
             body = (body + " Districts: " + ", ".join(b["areas"])).strip()
-        out.append({"id": "bom-" + hashlib.sha1((b["link"] + "|" + title).encode()).hexdigest()[:12], "title": title,
-                    "kind": kind, "link": b["link"], "pub": b.get("pub"), "body": body})
+        # The id names the warning, not this issue of it: BoM reissues the same warning with the district
+        # list changed ("for parts of Central West, Great Southern ..."), and the FTP feed and the website
+        # link it differently. A new id each time meant a new notification on every phone each time.
+        core = re.sub(r"\s+for\s+(?:parts\s+of|people\s+in)\b.*$", "", title, flags=re.I)
+        core = re.sub(r"\s+(?:district|districts)\b.*$", "", core, flags=re.I).strip().lower()
+        wid = "bom-" + hashlib.sha1(f"{WARNINGS_FEED}|{core}".encode()).hexdigest()[:12]
+        same = next((o for o in out if o["id"] == wid), None)
+        if same:                                   # two BoM products of one kind at once: one alert, both texts
+            same["body"] = (same["body"] + " " + body).strip()
+            continue
+        out.append({"id": wid, "title": title, "kind": kind, "link": b["link"], "pub": b.get("pub"), "body": body})
     return out
+
+
+STORM_QUIET_MIN = 30        # a place gets a fresh storm alert only after this long with none near it
+
+
+def _merge_near_storms(out, plat, plon, now):
+    """One alert per warning type near a place, however many storm cells it is. A multicell cluster keeps
+    spawning cells more than 20 km from the old ones, and each new cell is a new Radarhound warning: as
+    separate alerts that meant a notification every few minutes for one storm. The merged alert keeps its id
+    while storms keep coming, so phones update it instead of announcing again, until STORM_QUIET_MIN
+    minutes pass with no warning of that type near the place."""
+    alias = wxw.state.setdefault("alias", {})
+    for k in [k for k, v in alias.items() if now - datetime.fromisoformat(v["seen"]) > timedelta(hours=6)]:
+        alias.pop(k, None)
+    groups = {}
+    for a in out:
+        if a["source"] == "radarhound" and a["near"]:
+            groups.setdefault(a["type"], []).append(a)
+    if not groups:
+        return out
+    result = [a for a in out if not (a["source"] == "radarhound" and a["near"])]
+    for typ, grp in groups.items():
+        key = f"{plat:.2f},{plon:.2f}|{typ}"
+        prev = alias.get(key)
+        grp.sort(key=lambda a: (not a["inside"], a["distance_km"]))
+        oldest = min(grp, key=lambda a: a["issued"])
+        if prev and now - datetime.fromisoformat(prev["seen"]) <= timedelta(minutes=STORM_QUIET_MIN):
+            aid = prev["id"]
+        else:
+            aid = oldest["id"]
+        alias[key] = {"id": aid, "seen": now.isoformat()}
+        top = grp[0]
+        if len(grp) == 1:
+            result.append({**top, "id": aid})
+            continue
+        areas = list(dict.fromkeys(t for a in grp for t in a["areas"]))[:8]
+        title = top["title"]
+        result.append({**top, "id": aid, "areas": areas, "count": len(grp),
+                       "inside": any(a["inside"] for a in grp), "issued": oldest["issued"],
+                       "expires": max(a["expires"] for a in grp),
+                       "hazards": list(dict.fromkeys(h for a in grp for h in a["hazards"])),
+                       "text": f"{len(grp)} storms near you. " + top["text"],
+                       "speech": _speakable(f"{title}s for {len(grp)} storms near you"
+                                            + (f", including {_say_list(areas[:4])}" if areas else "") + ".")
+                                 + (" This includes your location." if any(a["inside"] for a in grp) else "")})
+    return result
 
 
 def _say_list(names):
@@ -2125,6 +2204,7 @@ async def get_alerts(lat: float | None = None, lon: float | None = None, near: f
                     "lat": w["lat"], "lon": w["lon"],
                     "speech": _speakable(f"{names.get(w['type'], w['title'])} issued for {where}, until {until}.")
                               + (" This includes your location." if inside else "")})
+    out = _merge_near_storms(out, plat, plon, now)
     local_names = [n.lower() for n in _nearby_towns(plat, plon, near) if n and len(n) > 3]
     for b in await bom_severe():
         title, kind, body = b["title"], b["kind"], b["body"]

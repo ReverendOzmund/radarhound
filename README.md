@@ -401,19 +401,19 @@ note turns red, and the Storm cells panel says so in words. The pinned point and
 the beam height too. Pick a closer radar or a shorter range for a truer reading.
 
 ## Log sighting
-**Log sighting** (toolbar, or S on the live radar; in raw volume mode S is still storm-relative velocity) records what you can actually see: dust devil, funnel cloud, tornado,
+**Log sighting** (toolbar, or S on the live radar; in raw volume mode S is still storm-relative velocity) records what you can actually see: thunderstorm, dust devil, funnel cloud, tornado,
 hail, wind damage, heavy rain, lightning damage, wall cloud, shelf cloud or anything else.
 
 - **Where:** your GPS position (https, localhost or the app's phone mode), the pinned point, home or the
   middle of the map. If it's off in the distance, pick a direction and a distance ("to the N, 6 km") and
   it's plotted there, with a dashed line back to where you stood.
-- **When:** now, or any time you set. **Photo:** optional, shrunk to 1600 px before it's sent.
+- **When:** now, or any time you set. **Photos:** up to 6, optional, each shrunk to 1600 px before it's sent.
 - **No connection?** It's kept on the device and sent when the connection comes back.
 - Every sighting is saved with the **radar frame nearest that time** (radar frames are otherwise only
   kept for `RETENTION_HOURS`) and the **forecast model's numbers for that spot and hour**: dust devil
   potential, thermal strength, mixed-layer depth, temperature, humidity, wind, CAPE, CIN, shear,
   helicity, STP, SCP and lapse rates.
-- **Sightings log** (Layers and settings, Map) lists them with those numbers, the photo and the radar
+- **Sightings log** (Layers and settings, Map) lists them with those numbers, the photos (tap one for full size) and the radar
   frame; **Export CSV** gives one row per sighting for a spreadsheet. `GET /api/reports.csv` is the same
   file from the server. Sightings show on the map for 24 hours, and all except dust devils count as
   storm reports in the warning verification log.

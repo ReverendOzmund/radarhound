@@ -135,14 +135,17 @@ async function saveSighting() {
   if (size !== "" && !(+size >= 0 && +size <= 300)) { toast("Hail size should be between 0 and 300 mm."); return; }
   const btn = $("repSave");
   btn.disabled = true; btn.textContent = "Saving…";
-  let photo = null;
-  const f = $("repPhoto").files && $("repPhoto").files[0];
-  if (f) { try { photo = await sightShrink(f); } catch { toast("Couldn't read that photo: saving without it."); } }
+  const files = [...($("repPhoto").files || [])];
+  if (files.length > 6) { toast("Up to 6 photos per sighting: pick fewer."); btn.disabled = false; btn.textContent = "Save sighting"; return; }
+  const photos = [];
+  for (const f of files) {
+    try { photos.push(await sightShrink(f)); } catch { toast(`Couldn't read ${esc(f.name)}: saving without it.`); }
+  }
   const body = { cid: sightCid(), lat: +t.lat.toFixed(4), lon: +t.lon.toFixed(4), kind: SIGHT.kind, size, note: $("repNote").value.trim(), t: when.toISOString(), src: t.src,
     pid: S.product && S.product.pid && (S.product.type || "0") === "0" ? S.product.pid : "" };
   if (t.away) { body.olat = +t.olat.toFixed(4); body.olon = +t.olon.toFixed(4); }
   if (t.acc != null) body.acc = Math.round(t.acc);
-  if (photo) body.photo = photo;
+  if (photos.length) body.photos = photos;
   // kept on the device first, so closing the page mid-upload can't lose it; taken off the list once the server has it
   const kept = sightQueue(body);
   SIGHT.saving = true;
@@ -163,20 +166,21 @@ async function saveSighting() {
   } else {
     toast((res === "auth" ? "You've been logged out, so it couldn't be sent. It's kept on this device: reload the page, log in, and it will go through."
       : "No connection to save it right now. It's kept on this device and will be sent when the connection is back.")
-      + (kept === "nophoto" ? " The photo was too big to keep, so it will go without it." : ""), 9000);
+      + (kept === "nophoto" ? " The photos were too big to keep on this device, so it will go without them." : ""), 9000);
   }
   closeSightingDialog();
   draw(); updateReadout();
 }
 // "ok" (the server has it), "bad" (it refused the data: don't retry), "auth" (logged out) or "retry" (no connection, busy, 5xx)
 async function sightPost(body, noPhotoRetry = false) {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), body.photo ? 60000 : 20000);
+  const hasPics = !!(body.photo || (body.photos && body.photos.length));
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), hasPics ? 30000 + 30000 * ((body.photos || []).length || 1) : 20000);
   let res = null;
   try { res = await fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal }); }
   catch { res = null; }
   clearTimeout(timer);
   if (!res) return "retry";
-  if (res.status === 413 && body.photo && !noPhotoRetry) { const { photo, ...rest } = body; return sightPost(rest, true); }      // something in between won't pass the photo
+  if (res.status === 413 && hasPics && !noPhotoRetry) { const { photo, photos, ...rest } = body; return sightPost(rest, true); }      // something in between won't pass the photos
   if (res.status === 400 || res.status === 422 || res.status === 413) return "bad";
   if (res.status === 401 || res.status === 403) return "auth";
   if (!res.ok) return "retry";
@@ -194,9 +198,9 @@ function sightQueue(body) {
   const has = () => store.get("sightQueue", []).some(x => x.cid === body.cid);
   store.set("sightQueue", store.get("sightQueue", []).concat([body]));
   if (has()) return "ok";
-  const { photo, ...rest } = body;
+  const { photo, photos, ...rest } = body;
   store.set("sightQueue", store.get("sightQueue", []).concat([rest]));
-  return has() ? (photo ? "nophoto" : "ok") : "full";
+  return has() ? (photo || (photos && photos.length) ? "nophoto" : "ok") : "full";
 }
 const sightUnqueue = cid => store.set("sightQueue", store.get("sightQueue", []).filter(x => x.cid !== cid));
 async function sightFlush() {
@@ -245,10 +249,10 @@ const SIGHT_ENV = [      // [key, label, formatter, highlighted for these kinds]
   ["blh", "Mixed layer", v => `${(v / 1000).toFixed(1)} km`, ["dustdevil"]], ["dts", "Ground − air", v => `${v > 0 ? "+" : ""}${v.toFixed(0)}°`, ["dustdevil"]],
   ["temp", "Temp", v => `${v.toFixed(0)}°`], ["rh", "Humidity", v => `${v.toFixed(0)}%`], ["wind", "Wind", v => `${v.toFixed(0)} km/h`],
   ["gust", "Gust", v => `${v.toFixed(0)} km/h`, ["wind", "shelf"]], ["cloud", "Cloud", v => `${v.toFixed(0)}%`],
-  ["cape", "CAPE", v => `${Math.round(v)} J/kg`, ["hail", "funnel", "tornado", "wallcloud", "wind", "shelf", "lightning", "rain"]],
+  ["cape", "CAPE", v => `${Math.round(v)} J/kg`, ["thunderstorm", "hail", "funnel", "tornado", "wallcloud", "wind", "shelf", "lightning", "rain"]],
   ["cin", "CIN", v => `${Math.round(v)}`], ["li", "LI", v => v.toFixed(1)], ["lcl", "Cloud base", v => `${Math.round(v)} m`, ["funnel", "tornado", "wallcloud"]],
   ["shear6", "0–6 km shear", v => `${v.toFixed(0)} kt`, ["hail", "funnel", "tornado", "wallcloud"]], ["srh1", "0–1 km SRH", v => `${Math.round(v)}`, ["funnel", "tornado", "wallcloud"]],
-  ["srh3", "0–3 km SRH", v => `${Math.round(v)}`], ["stp", "STP", v => v.toFixed(1), ["tornado", "funnel"]], ["scp", "SCP", v => v.toFixed(1), ["hail", "wallcloud"]],
+  ["srh3", "0–3 km SRH", v => `${Math.round(v)}`], ["stp", "STP", v => v.toFixed(1), ["tornado", "funnel"]], ["scp", "SCP", v => v.toFixed(1), ["thunderstorm", "hail", "wallcloud"]],
   ["lr75", "Lapse 700–500", v => `${v.toFixed(1)}°/km`, ["hail"]], ["lr85", "Lapse 850–500", v => `${v.toFixed(1)}°/km`],
 ];
 const SIGHT_CSV = ["id", "t", "kind", "size", "lat", "lon", "olat", "olon", "src", "acc", "note", "photo", "radar_pid", "radar_frame", "radar_range_km", "radar_beam_km",
@@ -261,7 +265,7 @@ function sightCsv() {
   };
   const rows = [SIGHT_CSV.join(",")];
   for (const r of S.reports) {
-    const rad = r.radar || {}, flat = { ...(r.env || {}), ...r, radar_pid: rad.pid, radar_frame: rad.frame, radar_range_km: rad.range_km, radar_beam_km: rad.beam_km, photo: r.photo ? "yes" : "" };
+    const rad = r.radar || {}, flat = { ...(r.env || {}), ...r, radar_pid: rad.pid, radar_frame: rad.frame, radar_range_km: rad.range_km, radar_beam_km: rad.beam_km, photo: r.photo ? String(r.photos || 1) : "" };
     rows.push(SIGHT_CSV.map(k => cell(typeof flat[k] === "object" ? "" : flat[k])).join(","));
   }
   const a = document.createElement("a");
@@ -294,7 +298,7 @@ function renderSightings() {
       ${r.note ? `<div>${esc(r.note)}</div>` : ""}
       ${chips ? `<div class="sight-env">${chips}</div>` : `<div class="dim">${Date.now() - parseInt(String(r.id).slice(1), 10) < 3 * 60e3 ? "Saving the forecast numbers for this spot…" : "No forecast numbers were saved with this one."}</div>`}
       ${rad ? `<div class="dim">Radar: ${esc(rad.radar || rad.pid)} ${rad.km || ""} km, frame ${fmtTime ? fmtTime.format(new Date(rad.frame)) : ""}${rad.range_km != null ? `, ${Math.round(rad.range_km)} km from the radar, beam ${beamShort(rad.beam_km)}` : ""}.${rad.beam_km >= BEAM_NOTE_KM ? " Too high to see near the ground there." : ""}</div>` : ""}
-      <div class="sight-pics">${r.photo ? `<figure><img data-file="photo" alt="Photo of the sighting"><figcaption>Your photo</figcaption></figure>` : ""}${rad ? `<figure><img data-file="radar" alt="Radar frame at the time"><figcaption>Radar at the time</figcaption></figure>` : ""}</div>
+      <div class="sight-pics">${r.photo ? Array.from({ length: Math.min(6, r.photos || 1) }, (_, i) => `<figure><img data-file="photo${i ? i + 1 : ""}" alt="Photo ${i + 1} of the sighting"><figcaption>${(r.photos || 1) > 1 ? `Photo ${i + 1}` : "Your photo"}</figcaption></figure>`).join("") : ""}${rad ? `<figure><img data-file="radar" alt="Radar frame at the time"><figcaption>Radar at the time</figcaption></figure>` : ""}</div>
     </article>`;
   }).join("") + (all.length > SIGHT.shown ? `<button class="tbtn" id="sightMore" type="button">Show ${Math.min(12, all.length - SIGHT.shown)} older</button>` : "");
   const more = $("sightMore");
@@ -302,7 +306,7 @@ function renderSightings() {
   list.querySelectorAll(".sight-item").forEach(el => {
     const id = el.dataset.id, r = S.reports.find(x => x.id === id);
     el.querySelector('[data-act="del"]').onclick = async () => {
-      if (!confirm("Delete this sighting, with its photo and saved radar frame?")) return;
+      if (!confirm("Delete this sighting, with its photos and saved radar frame?")) return;
       const d = await fetch(`/api/reports/${encodeURIComponent(id)}`, { method: "DELETE" }).then(x => (x.ok ? x.json() : null)).catch(() => null);
       if (d && Array.isArray(d.reports)) { S.reports = d.reports; renderSightings(); draw(); } else toast("Couldn't delete it right now.");
     };
@@ -316,6 +320,17 @@ function renderSightings() {
       draw(); updateReadout();
       if (Date.now() - +new Date(r.t) > 24 * 3600e3) toast("Pinned where it was. Markers are only drawn for 24 hours after a sighting.");
     };
+    el.querySelectorAll("img[data-file]").forEach(img => {             // tap a thumbnail for the full picture
+      img.onclick = () => {
+        if (!img.src) return;
+        const z = document.createElement("div");
+        z.className = "sight-zoom"; z.setAttribute("role", "dialog"); z.setAttribute("aria-label", img.alt);
+        z.innerHTML = `<img alt="">`; z.firstChild.src = img.src;
+        const close = e => { if (e.type === "click" || e.key === "Escape") { e.stopPropagation(); z.remove(); document.removeEventListener("keydown", close, true); } };
+        z.addEventListener("click", close); document.addEventListener("keydown", close, true);
+        document.body.appendChild(z);
+      };
+    });
     el.querySelectorAll("img[data-file]").forEach(async img => {      // through fetch, so it works with a password and in phone mode
       const key = `${id}/${img.dataset.file}`;
       // the radar frame can be replaced by a later one, so its picture is kept per frame time

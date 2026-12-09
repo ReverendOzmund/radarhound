@@ -45,6 +45,48 @@ state = {"active": {}, "recent": [], "tracks": {}, "watches": [], "watch_time": 
          "storms": {}, "env": None, "radar_sites": {}}
 
 
+# ---------------------------------------------------------------- kept across restarts
+# Without this, a restart (every update) gives each storm already on the radar a new id, and every phone
+# and page announces it again. Active warnings, recent ones and watches are saved after each run; on start
+# a storm re-found within 20 km of a saved warning takes over its event id (see run_source), so it stays quiet.
+def _state_file(data_dir: Path) -> Path:
+    return data_dir / "wxwarn_state.json"
+
+
+def save_state(data_dir: Path):
+    snap = {"active": state["active"], "recent": state["recent"][-100:], "watches": state["watches"],
+            "alias": state.get("alias", {}),
+            "saved": datetime.now(timezone.utc).isoformat()}
+    f = _state_file(data_dir)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(snap, default=str))
+    tmp.replace(f)
+
+
+def load_state(data_dir: Path):
+    f = _state_file(data_dir)
+    if not f.exists():
+        return
+    try:
+        snap = json.loads(f.read_text())
+    except ValueError:
+        return
+    now = datetime.now(timezone.utc)
+
+    def live(w, key, hours):
+        try:
+            return datetime.fromisoformat(w[key]) > now - timedelta(hours=hours)
+        except (KeyError, TypeError, ValueError):
+            return False
+    # storm numbers restart after a restart, so saved warnings get their own keys: a re-found storm takes
+    # over a saved event only by being within 20 km of it, never by happening to reuse its number
+    state["active"] = {f"saved:{k}": {**w, "id": f"saved:{k}"} for k, w in (snap.get("active") or {}).items()
+                       if live(w, "expires", 0)}
+    state["recent"] = [w for w in (snap.get("recent") or []) if live(w, "updated", 6)][-100:]
+    state["watches"] = [w for w in (snap.get("watches") or []) if not w.get("expires") or live(w, "expires", 0)]
+    state["alias"] = {k: v for k, v in (snap.get("alias") or {}).items() if live(v, "seen", 6)}
+
+
 # ---------------------------------------------------------------- storm threat assessment
 def env_at(lat, lon):
     """Model storm environment (SCP, STP, shear, helicity, cloud base, mean wind) at a point, for now.
