@@ -84,6 +84,12 @@ func server(report bool) bool {
 }
 
 func open() {
+	// the WebView2 shell is the app window when it's installed: it starts the server itself and shows
+	// its own "Starting…" page; without it we fall back to a browser window
+	if _, err := os.Stat(filepath.Join(root, "radarhound-shell.exe")); err == nil {
+		exec.Command(filepath.Join(root, "radarhound-shell.exe")).Start()
+		return
+	}
 	if win.Up() {
 		win.OpenWindow(win.URL + "/")
 		return

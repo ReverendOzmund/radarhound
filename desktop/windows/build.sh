@@ -52,12 +52,14 @@ PY
 cd "$HERE"
 RSRC="$(command -v rsrc || echo "$(go env GOPATH)/bin/rsrc")"
 [ -x "$RSRC" ] || go install github.com/akavel/rsrc@v0.10.2
-for c in radarhound setup; do
+for c in radarhound shell setup; do
   "$RSRC" -arch amd64 -ico "$OUT/radarhound.ico" -manifest radarhound.manifest -o "cmd/$c/rsrc_windows_amd64.syso" >/dev/null
 done
 
 export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
 go build -trimpath -ldflags "-H windowsgui -s -w" -o "$PAY/Radarhound.exe" ./cmd/radarhound
+# the app window itself (WebView2; Radarhound.exe opens it when it's there)
+go build -trimpath -ldflags "-H windowsgui -s -w" -o "$PAY/radarhound-shell.exe" ./cmd/shell
 
 # ---- everything into the installer
 rm -f cmd/setup/payload.zip
