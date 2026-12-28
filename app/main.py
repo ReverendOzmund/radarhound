@@ -2908,7 +2908,7 @@ async def index():
     key = tuple((f.name, f.stat().st_mtime) for f in files)
     if _index_cache["key"] != key:
         v = _asset_versions()
-        html = (STATIC / "index.html").read_text()
+        html = (STATIC / "index.html").read_text(encoding="utf-8")  # not cp1252: index.html has non-ASCII bytes
         html = re.sub(r'(/static/([\w.-]+\.(?:js|css)))\?v=\w+', lambda m: f"{m.group(1)}?v={v.get(m.group(2), '1')}", html)
         html = html.replace("<head>", f"<head>\n<script>window.WXV = {json.dumps(v)};</script>", 1)
         _index_cache.update(key=key, html=html)

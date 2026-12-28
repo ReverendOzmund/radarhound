@@ -7,3 +7,6 @@ websockets==15.0.1
 pillow==11.0.0
 scipy==1.14.1
 piper-tts==1.8.0
+# zoneinfo on Windows has no system IANA database: without this, /api/nowcast 500s
+# ("No time zone found with key Australia/Perth")
+tzdata==2026.6
