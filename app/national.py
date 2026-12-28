@@ -200,8 +200,11 @@ async def poll_once(client, bom, frames_dir: Path):
             newest = names[-1]
             dest = frames_dir / pid / newest.rsplit("/", 1)[-1]
             if not dest.exists():
-                b = await client.get(f"{bom}{newest}")
-                if b.status_code == 200 and b.content[:4] == b"\x89PNG":
+                try:                       # one flaky frame must not kill the whole cycle for every later radar
+                    b = await client.get(f"{bom}{newest}")
+                except httpx.HTTPError:
+                    b = None
+                if b is not None and b.status_code == 200 and b.content[:4] == b"\x89PNG":
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     dest.write_bytes(b.content)
             break

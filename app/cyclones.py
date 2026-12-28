@@ -204,12 +204,13 @@ async def storm(client, f):
     eid, epi = int(p["eventid"]), int(p.get("episodeid") or 0)
     lon, lat = (f.get("geometry") or {}).get("coordinates", [None, None])[:2]
     k = (eid, epi)
+    # failures are left uncached on purpose: one transient GDACS hiccup would otherwise poison the entry for
+    # the whole days_back window (the prune only drops keys that leave the list, and a failed storm stays listed)
     if k not in _geo:
         try:
             _geo[k] = parse_geometry(await _get(client, f"{API}/polygons/getgeometry", {"eventtype": "TC", "eventid": eid, "episodeid": epi}))
         except Exception as e:
             log.warning("GDACS geometry for %s failed: %s", eid, e)
-            _geo[k] = {"obs": [], "fc": [], "zones": [], "failed": True}
     if k not in _tl:
         try:
             det = await _get(client, f"{API}/events/geteventdata", {"eventtype": "TC", "eventid": eid})
@@ -218,8 +219,7 @@ async def storm(client, f):
             _tl[k] = parse_timeline(await _get(client, url)) if url else []
         except Exception as e:
             log.warning("GDACS timeline for %s failed: %s", eid, e)
-            _tl[k] = []
-    geo, track = _geo[k], _tl[k]
+    geo, track = _geo.get(k) or {"obs": [], "fc": [], "zones": []}, _tl.get(k, [])
     sev = _num((p.get("severitydata") or {}).get("severity"))
     f_unit = _unit(track, sev)
     source = str(p.get("source") or "")

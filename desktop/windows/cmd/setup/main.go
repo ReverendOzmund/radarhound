@@ -54,7 +54,8 @@ func main() {
 			return
 		}
 	}
-	win.Stop(root) // an older copy running from this folder holds its files open
+	win.Stop(root)    // an older copy running from this folder holds its files open
+	win.StopShell(root) // same for the app window: a running shell exe would fail the unzip over it
 	z, err := zip.NewReader(bytes.NewReader(payload), int64(len(payload)))
 	if err != nil {
 		fail("This installer is damaged: " + err.Error())

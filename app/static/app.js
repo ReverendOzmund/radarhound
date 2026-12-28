@@ -198,6 +198,17 @@ S.satFrames = []; S.satIdx = 0; S.coast = null;
 if (!["radar", "both", "sat", "fc"].includes(S.settings.view)) S.settings.view = "radar";
 if (S.settings.satLayer === "ir") S.settings.satLayer = "ir13e";
 if (![1, 2, 4].includes(S.settings.layout)) S.settings.layout = 1;
+// paneSrc must always be 4 complete entries: mode presets, imported settings and hand-edited stores can all
+// hand us a partial object, and every pane dereference (paneLive, fillPaneSelects, fcPaneSrc...) would crash
+{
+  const paneDef = [null, { live: "I", raw: "VRADDH" }, { live: "A", raw: "ZDR" }, { live: "2", raw: "RHOHV" }];
+  const ps = S.settings.paneSrc;
+  S.settings.paneSrc = paneDef.map((d, i) => {
+    const e = ps && typeof ps === "object" ? ps[i] : null;
+    if (!e || typeof e !== "object") return d ? { ...d } : null;
+    return { ...(d || {}), ...e };
+  });
+}
 const satTimeline = () => S.mode === "live" && S.settings.view === "sat";
 
 // ================================================================== canvas & view (km space: x east, y north of radar)
@@ -652,7 +663,11 @@ async function getSweep(scan, meta, tilt, moment) {
   });
   R.sweeps.set(key, p);
   p.catch(() => R.sweeps.delete(key));
-  while (R.sweeps.size > 60) R.sweeps.delete(R.sweeps.keys().next().value);
+  while (R.sweeps.size > 60) {                       // free the evicted sweep's GPU textures too, or they leak
+    const [k, ev] = R.sweeps.entries().next().value;
+    R.sweeps.delete(k);
+    ev.then(sw => { if (sw && typeof GL !== "undefined") GL.releaseSweep(sw); }).catch(() => {});
+  }
   return p;
 }
 
@@ -671,7 +686,11 @@ function getGrid(scan, moment) {
   });
   R.sweeps.set(key, p);
   p.catch(() => R.sweeps.delete(key));
-  while (R.sweeps.size > 60) R.sweeps.delete(R.sweeps.keys().next().value);
+  while (R.sweeps.size > 60) {                       // free the evicted sweep's GPU textures too, or they leak
+    const [k, ev] = R.sweeps.entries().next().value;
+    R.sweeps.delete(k);
+    ev.then(sw => { if (sw && typeof GL !== "undefined") GL.releaseSweep(sw); }).catch(() => {});
+  }
   return p;
 }
 
@@ -728,7 +747,7 @@ async function showScan(i, { fromPlay = false } = {}) {
 
 async function loadPaneSweeps(scan, meta, tilt, tok) {
   const jobs = activePanes().slice(1).map(async p => {
-    const m = pickMoment(tilt, S.settings.paneSrc[p.i].raw);
+    const m = pickMoment(tilt, (S.settings.paneSrc[p.i] || {}).raw);
     try { const sw = await getSweep(scan, meta, tilt, m); if (tok === S.raw.token) p.sweep = sw; } catch { p.sweep = null; }
   });
   await Promise.all(jobs);
@@ -740,7 +759,7 @@ function prefetchRaw(from, n) {
     const j = from + k;
     if (j < 0 || j >= R.scans.length) break;
     loadScanSweep(j).then(({ meta, tilt }) => {
-      for (const p of activePanes().slice(1)) getSweep(R.scans[j], meta, tilt, pickMoment(tilt, S.settings.paneSrc[p.i].raw)).catch(() => {});
+      for (const p of activePanes().slice(1)) getSweep(R.scans[j], meta, tilt, pickMoment(tilt, (S.settings.paneSrc[p.i] || {}).raw)).catch(() => {});
     }).catch(() => {});
   }
 }
@@ -1204,7 +1223,7 @@ function checkLightningAlert() {
   if (!r || !S.settings.lightning || !S.cfg || S.mode !== "live") return;
   const home = S.cfg.home;
   const fresh = S.ltg.strikes.filter(s => s[0] > ltgAlertSeen && haversine(home.lat, home.lon, s[1], s[2]).dist <= r);
-  if (S.ltg.strikes.length) ltgAlertSeen = Math.max(ltgAlertSeen, ...S.ltg.strikes.map(s => s[0]));
+  if (S.ltg.strikes.length) ltgAlertSeen = S.ltg.strikes.reduce((m, s) => Math.max(m, s[0]), ltgAlertSeen);  // spread would RangeError on big storm nights
   if (!fresh.length) return;
   try {
     ltgAudio = ltgAudio || new (window.AudioContext || window.webkitAudioContext)();
@@ -1234,7 +1253,7 @@ function drawInner() {
 // what radar layer a pane shows: pane 0 follows the tabs / product menu, others their own picker
 function paneLive(p) {
   if (p.i === 0) return S.product ? { frame: S.frames[S.idx], prod: S.product } : null;
-  const src = S.settings.paneSrc[p.i];
+  const src = S.settings.paneSrc[p.i] || {};
   const prod = S.radar.products.find(x => x.suffix === src.live && x.available);
   if (!prod) return null;
   const st = liveStore(prod);
@@ -1416,7 +1435,7 @@ function drawMotionArrow(p) {
 }
 
 function updateMotionUI() {
-  const want = S.mode === "raw" && (S.settings.moment === "SRV" || activePanes().slice(1).some(p => S.settings.paneSrc[p.i].raw === "SRV"));
+  const want = S.mode === "raw" && (S.settings.moment === "SRV" || activePanes().slice(1).some(p => (S.settings.paneSrc[p.i] || {}).raw === "SRV"));
   $("motionWrap").hidden = !want;
 }
 
@@ -2467,7 +2486,7 @@ let lastTilt = null;
 function fillPaneSelects(tilt = lastTilt) {
   if (tilt) lastTilt = tilt;
   for (const p of PANES.slice(1)) {
-    const src = S.settings.paneSrc[p.i];
+    const src = S.settings.paneSrc[p.i] || (S.settings.paneSrc[p.i] = {});
     if (S.settings.view === "fc") {
       const groups = {};
       for (const [k, L] of Object.entries(FC_LAYERS)) (groups[L.group] = groups[L.group] || []).push(`<option value="l:${k}">${L.name}</option>`);
@@ -2498,7 +2517,7 @@ function fillPaneSelects(tilt = lastTilt) {
 }
 for (const p of PANES.slice(1)) {
   p.sel.onchange = e => {
-    const src = S.settings.paneSrc[p.i];
+    const src = S.settings.paneSrc[p.i] || (S.settings.paneSrc[p.i] = {});
     if (S.settings.view === "fc") { src.fc = e.target.value; save(); draw(); updateReadout(); return; }
     if (S.mode === "raw") { src.raw = e.target.value; save(); updateMotionUI(); showScan(S.raw.idx); }
     else { src.live = e.target.value; save(); draw(); updateReadout(); }

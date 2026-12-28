@@ -662,7 +662,9 @@ class FastDelivery:
             cache = b"public, max-age=86400, immutable"
 
         async def send_with_cache(msg):
-            if cache and msg["type"] == "http.response.start":
+            # only successes get the immutable header -- a 404 for a frame that hasn't landed yet must not be
+            # cached for a day, or the client shows a broken image long after the file exists
+            if cache and msg["type"] == "http.response.start" and msg.get("status", 200) < 400:
                 msg["headers"] = [h for h in msg.get("headers", []) if h[0].lower() != b"cache-control"] + [(b"cache-control", cache)]
             await send(msg)
         inner = self.app if path.startswith(NO_GZIP) else self.gz

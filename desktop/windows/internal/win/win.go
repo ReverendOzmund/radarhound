@@ -26,6 +26,7 @@ import (
 const (
 	URL        = "http://127.0.0.1:8686"
 	ServerExe  = "radarhound-server.exe" // python.exe, renamed so Task Manager and the firewall prompt say what it is
+	ShellExe   = "radarhound-shell.exe"  // the WebView2 app window
 	UninstKey  = `Software\Microsoft\Windows\CurrentVersion\Uninstall\Radarhound`
 	Repo       = "ReverendOzmund/radarhound"
 	ReleaseURL = "https://github.com/" + Repo + "/releases/latest"
@@ -75,9 +76,10 @@ func Up() bool {
 	return r.StatusCode == 200 && bytes.Contains(bytes.ToLower(b), []byte("radarhound"))
 }
 
-// serverPIDs lists running copies of this install's server.
-func serverPIDs(root string) []uint32 {
-	want := strings.ToLower(filepath.Join(root, "python", ServerExe))
+// imagePIDs lists running copies of the exe at `want` (matched by full path, so another install's copy
+// or a same-named exe elsewhere doesn't count).
+func imagePIDs(want string) []uint32 {
+	want = strings.ToLower(want)
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil
@@ -87,7 +89,7 @@ func serverPIDs(root string) []uint32 {
 	e.Size = uint32(unsafe.Sizeof(e))
 	var out []uint32
 	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
-		if !strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), ServerExe) {
+		if !strings.EqualFold(windows.UTF16ToString(e.ExeFile[:]), filepath.Base(want)) {
 			continue
 		}
 		h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, e.ProcessID)
@@ -104,12 +106,14 @@ func serverPIDs(root string) []uint32 {
 	return out
 }
 
+func serverPIDs(root string) []uint32 { return imagePIDs(filepath.Join(root, "python", ServerExe)) }
+func shellPIDs(root string) []uint32  { return imagePIDs(filepath.Join(root, ShellExe)) }
+
 func Running(root string) bool { return len(serverPIDs(root)) > 0 }
 
-// Stop ends this install's server (and only it). Returns how many were stopped.
-func Stop(root string) int {
+func terminate(pids []uint32) int {
 	n := 0
-	for _, pid := range serverPIDs(root) {
+	for _, pid := range pids {
 		h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, pid)
 		if err != nil {
 			continue
@@ -122,6 +126,14 @@ func Stop(root string) int {
 	}
 	return n
 }
+
+// Stop ends this install's server (and only it). Returns how many were stopped.
+func Stop(root string) int { return terminate(serverPIDs(root)) }
+
+// StopShell ends this install's app window(s) (and only those; the server they started keeps running).
+// Needed before anything replaces or deletes radarhound-shell.exe: a running exe holds a share lock,
+// so an unzip over it fails mid-way and leaves a half-installed program behind.
+func StopShell(root string) int { return terminate(shellPIDs(root)) }
 
 // windowsZone turns Windows' time zone name into the Australian IANA one Radarhound wants.
 func windowsZone() string {

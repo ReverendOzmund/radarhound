@@ -61,7 +61,7 @@ S.fc = { data: null, idx: 0, cache: new Map(), fields: new Map(), particles: [],
 const fcTimeline = () => S.settings.view === "fc";
 const fcKindOf = layer => { const L = FC_LAYERS[layer] || FC_LAYERS.wind; return L.kind === "level" ? `p${S.settings.fcLevel}` : L.kind; };
 // a forecast pane shows either another model ("m:gfs", or plain "gfs") or another layer ("l:srh1")
-const fcPaneSrc = p => (p && p.i > 0 ? S.settings.paneSrc[p.i].fc || "m:gfs" : null);
+const fcPaneSrc = p => (p && p.i > 0 ? S.settings.paneSrc[p.i]?.fc || "m:gfs" : null);
 const fcModelOf = p => { const v = fcPaneSrc(p); if (!v || v.startsWith("l:")) return S.settings.fcModel || "best"; return v.replace(/^m:/, ""); };
 const fcLayerOf = p => { const v = fcPaneSrc(p); return v && v.startsWith("l:") && FC_LAYERS[v.slice(2)] ? v.slice(2) : S.settings.fcLayer; };
 const fcCacheKey = (kind, model) => `${S.radar.id}|${kind}|${["marine", "air"].includes(kind) ? "best" : model}`;

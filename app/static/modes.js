@@ -67,7 +67,7 @@ async function applyMode(m) {
   }
   const st = S.settings, set = { ...BASE_MODE, ...m.set };
   for (const [k, v] of Object.entries(set)) {
-    if (k === "paneSrc") for (const [i, src] of Object.entries(v)) Object.assign(st.paneSrc[+i], src);
+    if (k === "paneSrc") for (const [i, src] of Object.entries(v)) st.paneSrc[+i] = Object.assign(st.paneSrc[+i] || {}, src);
     else if (k === "radar" && v === "storm") {
       // the most threatening storm's nearest radar, zoomed in on the storm after the reload
       const top = (S.wxw.storms || []).find(x => x.nearest_radar);

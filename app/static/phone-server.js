@@ -636,7 +636,8 @@ const WXP = (() => {
         if (sv) for (const k of ["stp", "scp", "shear6", "srh1", "srh3", "lcl", "cin", "cape"]) row[k] = sv[k]; else row.cape = g("cape");
         for (const [lo, name] of [[700, "lr75"], [850, "lr85"]]) {
           const ta = g(`temperature_${lo}hPa`), tb = g("temperature_500hPa"), za = g(`geopotential_height_${lo}hPa`), zb = g("geopotential_height_500hPa");
-          if (![ta, tb, za, zb].includes(null) && zb - za > 500) row[name] = +((ta - tb) / ((zb - za) / 1000)).toFixed(1);
+          // open-meteo's geopotential is Phi = g*z (m2/s2), not metres -- divide by g or the lapse rate is ~9.8x too small
+          if (![ta, tb, za, zb].includes(null) && zb - za > 500) row[name] = +((ta - tb) * 9.80665 / ((zb - za) / 1000)).toFixed(1);
         }
         out.push(row);
       });

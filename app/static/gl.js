@@ -128,9 +128,12 @@ void main() {
       const corr = rayCorrection(sw), cb = new Uint8Array(sw.nrays);
       for (let i = 0; i < sw.nrays; i++) cb[i] = Math.max(0, Math.min(255, Math.round(corr[i] * 2 + 128)));
       gl.activeTexture(gl.TEXTURE2);
-      if (sw.glCorrKey !== `${S.settings.motion.dir}/${S.settings.motion.spd}`) {
-        if (sw.glCorr) gl.deleteTexture(sw.glCorr);
-        sw.glCorr = tex(sw.nrays, 1, gl.LUMINANCE, cb); sw.glCorrKey = `${S.settings.motion.dir}/${S.settings.motion.spd}`;
+      const ck = `${S.settings.motion.dir}/${S.settings.motion.spd}`;
+      // the key alone isn't enough: glCorrKey survives on the sweep across a context loss, and the old
+      // glCorr handle belongs to the dead context -- track which gl made it, or SRV velocities render wrong
+      if (sw.glCorrKey !== ck || sw.glCorrGl !== gl) {
+        if (sw.glCorr && sw.glCorrGl === gl) gl.deleteTexture(sw.glCorr);
+        sw.glCorr = tex(sw.nrays, 1, gl.LUMINANCE, cb); sw.glCorrKey = ck; sw.glCorrGl = gl;
       }
       gl.bindTexture(gl.TEXTURE_2D, sw.glCorr);
       gl.uniform1f(loc.uSrvMin, SRV_MIN); gl.uniform1f(loc.uSrvStep, SRV_STEP); gl.uniform1f(loc.uSrvN, L.length);
@@ -244,5 +247,8 @@ void main() {
       times.length = 0;
     }
   }
-  return Object.assign(api, { renderSweep, renderMosaic, depthMosaic: () => init() && (mosaicProgram(), mdepth), timed, available: () => init(), clearLuts: () => { if (gl) { for (const t of lutTex.values()) gl.deleteTexture(t); lutTex.clear(); } } });
+  return Object.assign(api, { renderSweep, renderMosaic, depthMosaic: () => init() && (mosaicProgram(), mdepth), timed, available: () => init(), clearLuts: () => { if (gl) { for (const t of lutTex.values()) gl.deleteTexture(t); lutTex.clear(); } },
+    // called when the app.js sweep LRU evicts a sweep: its textures would otherwise leak on the GPU forever
+    releaseSweep: sw => { if (gl) { if (sw.glTex) gl.deleteTexture(sw.glTex); if (sw.glCorr) gl.deleteTexture(sw.glCorr); }
+      sw.glTex = null; sw.glCorr = null; sw.glCorrKey = null; sw.glCorrGl = null; sw.glCtx = null; } });
 })();
