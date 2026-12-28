@@ -87,10 +87,23 @@ func open() {
 	// the WebView2 shell is the app window when it's installed: it starts the server itself and shows
 	// its own "Starting…" page; without it we fall back to a browser window
 	if _, err := os.Stat(filepath.Join(root, "radarhound-shell.exe")); err == nil {
-		if err := exec.Command(filepath.Join(root, "radarhound-shell.exe")).Start(); err == nil {
-			return
+		shell := exec.Command(filepath.Join(root, "radarhound-shell.exe"))
+		if serr := shell.Start(); serr == nil && shell.Process != nil {
+			// Start returning nil only means CreateProcess worked: a shell that dies at once (missing
+			// WebView2 runtime, damaged exe) leaves no window -- and the shell is what starts the server.
+			// Give it a moment; gone with nothing serving yet means fall through to the browser path.
+			done := make(chan struct{})
+			go func() { shell.Process.Wait(); close(done) }()
+			select {
+			case <-done:
+			case <-time.After(1500 * time.Millisecond):
+				return
+			}
+			if win.Up() {
+				return // it did start and serve; an exit this early was the window being closed
+			}
 		}
-		// the shell exists but wouldn't start (quarantined, broken copy): fall through to the browser path
+		// the shell exists but wouldn't stay up (quarantined, broken copy): fall through to the browser path
 	}
 	if win.Up() {
 		win.OpenWindow(win.URL + "/")
@@ -168,18 +181,18 @@ func update(silent bool) {
 	os.RemoveAll(old)
 	if err := os.Rename(filepath.Join(root, "app"), old); err != nil {
 		os.RemoveAll(staged)
-		fail("Couldn't replace the old version (is something using its files?): " + err.Error())
 		if was {
-			server(false)
+			server(false) // back up before reporting: fail() exits in silent mode before anything else runs
 		}
+		fail("Couldn't replace the old version (is something using its files?): " + err.Error())
 		return
 	}
 	if err := os.Rename(staged, filepath.Join(root, "app")); err != nil {
 		os.Rename(old, filepath.Join(root, "app"))
-		fail("Couldn't put the new version in place: " + err.Error())
 		if was {
-			server(false) // the rollback restored the old app: bring it back up, same as the other failure path
+			server(false) // the rollback restored the old app: bring it back up before reporting
 		}
+		fail("Couldn't put the new version in place: " + err.Error())
 		return
 	}
 	os.RemoveAll(old)
@@ -200,9 +213,10 @@ func uninstall(silent bool) {
 	if !silent && win.Msg("Uninstall Radarhound from this PC?", win.MB_OKCANCEL|win.MB_ICONQUESTON) != win.IDOK {
 		return
 	}
-	win.Stop(root)
 	win.StopShell(root) // the app window runs from this folder: left running, rmdir below skips the locked
-	// exe and the install dir survives the uninstall with no warning
+	// exe and the install dir survives the uninstall with no warning. First, because the shell's serve()
+	// can restart the server: stopped second, it could bring it back between the two.
+	win.Stop(root)
 	win.RemoveShortcuts()
 	win.Unregister()
 	data := filepath.Dir(win.DataDir())

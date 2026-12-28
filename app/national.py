@@ -206,7 +206,9 @@ async def poll_once(client, bom, frames_dir: Path):
                     b = None
                 if b is not None and b.status_code == 200 and b.content[:4] == b"\x89PNG":
                     dest.parent.mkdir(parents=True, exist_ok=True)
-                    dest.write_bytes(b.content)
+                    tmp = dest.with_suffix(".part")              # .part + replace like the FTP path: an
+                    tmp.write_bytes(b.content)                   # interrupted write must not leave a torn frame
+                    tmp.replace(dest)
             break
         await asyncio.sleep(0.25)
 

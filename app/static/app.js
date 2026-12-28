@@ -206,7 +206,9 @@ if (![1, 2, 4].includes(S.settings.layout)) S.settings.layout = 1;
   S.settings.paneSrc = paneDef.map((d, i) => {
     const e = ps && typeof ps === "object" ? ps[i] : null;
     if (!e || typeof e !== "object") return d ? { ...d } : null;
-    return { ...(d || {}), ...e };
+    const m = {};                                    // a corrupted entry can carry explicit nulls; defaults win over those
+    for (const k of Object.keys(e)) if (e[k] != null) m[k] = e[k];
+    return { ...(d || {}), ...m };
   });
 }
 const satTimeline = () => S.mode === "live" && S.settings.view === "sat";
@@ -585,6 +587,11 @@ setInterval(() => {
 // ================================================================== raw volume mode
 const rawStatus = (msg, cls = "") => { const el = $("volStatus"); el.textContent = msg; el.className = "vol-status " + cls; };
 const scanDate = (date, hhmmss) => new Date(Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8), +hhmmss.slice(0, 2), +hhmmss.slice(2, 4), +hhmmss.slice(4, 6)));
+// Free a sweep's GPU textures when its slot is overwritten. Sweeps the LRU still holds are skipped:
+// those stay in R.sweeps, so eviction already owns them -- only copies (the SRV spread) leak on overwrite.
+const releaseSweep = sw => {
+  if (sw && typeof GL !== "undefined" && !S.raw.sweeps.has(sw.key)) GL.releaseSweep(sw);
+};
 
 async function enterRaw() {
   const R = S.raw;
@@ -592,8 +599,10 @@ async function enterRaw() {
   $("emptyMsg").hidden = true;
   play(false);
   if (!R.days.length || R.radar !== S.radar.id) {
+    const old = [...R.sweeps.values()];                 // the old radar's sweeps leave: free their GPU textures too
     R.radar = S.radar.id; R.days = []; R.metas.clear(); R.sweeps.clear(); R.sweep = null;
     R.scans = []; R.token++; PANES.forEach(p => { p.sweep = null; });   // nothing from the old radar stays on screen
+    for (const ev of old) ev.then(sw => { if (sw && typeof GL !== "undefined") GL.releaseSweep(sw); }).catch(() => {});
     rawStatus("Loading archive days…", "busy");
     const r = await fetch(`/api/archive/days?radar=${S.radar.id}`).then(r => r.ok ? r.json() : null).catch(() => null);
     if (!r || !r.days.length) { rawStatus("No archive found for this radar", "err"); return; }
@@ -646,7 +655,8 @@ async function getSweep(scan, meta, tilt, moment) {
   if (MOMENTS[moment]?.grid) return getGrid(scan, moment);
   if (moment === "SRV") {
     const base = await getSweep(scan, meta, tilt, tilt.moments.VRADDH ? "VRADDH" : "VRADH");
-    return { ...base, moment: "SRV", key: base.key + "|srv" };
+    // the copy owns its own GPU textures: the base's belong to the LRU entry and get released under it
+    return { ...base, moment: "SRV", key: base.key + "|srv", glTex: null, glCtx: null, glCorr: null, glCorrKey: null, glCorrGl: null };
   }
   const R = S.raw, mm = tilt.moments[moment];
   const key = `${S.radar.id}/${R.date}/${scan}/${tilt.key}/${mm.key}`;
@@ -729,6 +739,7 @@ async function showScan(i, { fromPlay = false } = {}) {
     const { meta, tilt, moment, sw } = await loadScanSweep(i);
     if (tok !== R.token) return;
     fillRawSelects(meta, tilt, moment);
+    if (R.sweep !== sw) releaseSweep(R.sweep);
     R.sweep = sw;
     await loadPaneSweeps(scan, meta, tilt, tok);
     if (tok !== R.token) return;
@@ -748,7 +759,10 @@ async function showScan(i, { fromPlay = false } = {}) {
 async function loadPaneSweeps(scan, meta, tilt, tok) {
   const jobs = activePanes().slice(1).map(async p => {
     const m = pickMoment(tilt, (S.settings.paneSrc[p.i] || {}).raw);
-    try { const sw = await getSweep(scan, meta, tilt, m); if (tok === S.raw.token) p.sweep = sw; } catch { p.sweep = null; }
+    try {
+      const sw = await getSweep(scan, meta, tilt, m);
+      if (tok === S.raw.token) { if (p.sweep !== sw) releaseSweep(p.sweep); p.sweep = sw; }
+    } catch { releaseSweep(p.sweep); p.sweep = null; }
   });
   await Promise.all(jobs);
 }

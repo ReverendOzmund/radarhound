@@ -110,10 +110,9 @@ def env_series(d, svr_point, southern):
             row["cape"] = g("cape")
         for lo, name in ((700, "lr75"), (850, "lr85")):          # lapse rates to 500 hPa, C per km
             ta, tb, za, zb = g(f"temperature_{lo}hPa"), g("temperature_500hPa"), g(f"geopotential_height_{lo}hPa"), g("geopotential_height_500hPa")
-            # open-meteo's geopotential is Phi = g*z (m2/s2), not metres -- divide by g to get real heights,
-            # otherwise every lapse rate comes out ~9.8x too small and any threshold is dead
+            # the >500 guard is layer thickness in metres: below that the column is degenerate (an inversion cap)
             if None not in (ta, tb, za, zb) and zb - za > 500:
-                row[name] = round((ta - tb) * 9.80665 / ((zb - za) / 1000.0), 1)
+                row[name] = round((ta - tb) / ((zb - za) / 1000.0), 1)
         out.append(row)
     return out
 

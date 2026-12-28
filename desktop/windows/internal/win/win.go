@@ -33,6 +33,7 @@ const (
 
 	createNoWindow        = 0x08000000
 	createNewProcessGroup = 0x00000200
+	stillActive           = 259 // GetExitCodeProcess returns this while the process lives
 )
 
 // InstallDir is where the program goes (per user, so no admin prompt); DataDir is kept apart from it so a
@@ -121,6 +122,19 @@ func terminate(pids []uint32) int {
 		if windows.TerminateProcess(h, 0) == nil {
 			windows.WaitForSingleObject(h, 5000)
 			n++
+		}
+		windows.CloseHandle(h)
+	}
+	for _, pid := range pids { // anything that ignored the first pass (hung in a driver, say) gets one more
+		h, err := windows.OpenProcess(windows.PROCESS_TERMINATE, false, pid)
+		if err != nil {
+			continue // already gone
+		}
+		var code uint32
+		windows.GetExitCodeProcess(h, &code)
+		if code == stillActive {
+			windows.TerminateProcess(h, 0)
+			windows.WaitForSingleObject(h, 5000)
 		}
 		windows.CloseHandle(h)
 	}
@@ -288,8 +302,12 @@ func knownFolder(id *windows.KNOWNFOLDERID) string {
 	return p
 }
 
-func StartMenuDir() string { return filepath.Join(knownFolder(windows.FOLDERID_Programs), "Radarhound") }
-func DesktopLink() string  { return filepath.Join(knownFolder(windows.FOLDERID_Desktop), "Radarhound.lnk") }
+func StartMenuDir() string {
+	return filepath.Join(knownFolder(windows.FOLDERID_Programs), "Radarhound")
+}
+func DesktopLink() string {
+	return filepath.Join(knownFolder(windows.FOLDERID_Desktop), "Radarhound.lnk")
+}
 func StartupLink() string {
 	return filepath.Join(knownFolder(windows.FOLDERID_Startup), "Radarhound server.lnk")
 }
